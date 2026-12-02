@@ -28,6 +28,27 @@ namespace PharmacyApp
 
     class Program
     {
+        static Medicine? FindMedicine(List<Medicine> inventory, string searchName)
+        {
+            foreach (var item in inventory)
+            {
+                if (item.Name.Equals(searchName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return item;
+                }
+            }
+            return null;
+        }
+
+        static void ShowInventory(List<Medicine> inventory)
+        {
+            Console.WriteLine("\n--- Наявні ліки в аптеці ---");
+            foreach (var item in inventory)
+            {
+                Console.WriteLine(item);
+            }
+        }
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -39,10 +60,19 @@ namespace PharmacyApp
                 new Medicine("Амоксицилін", 160.0, 10, requiresPrescription: true)
             };
 
-            Console.WriteLine("=== Каталог аптеки ініціалізовано ===");
-            foreach (var item in inventory)
+            ShowInventory(inventory);
+
+            Console.Write("\nВведіть назву препарату для пошуку: ");
+            string query = (Console.ReadLine() ?? "").Trim();
+
+            Medicine? found = FindMedicine(inventory, query);
+            if (found != null)
             {
-                Console.WriteLine(item);
+                Console.WriteLine("Знайдено: " + found);
+            }
+            else
+            {
+                Console.WriteLine("Препарат не знайдено.");
             }
         }
     }
