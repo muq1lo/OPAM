@@ -49,6 +49,32 @@ namespace PharmacyApp
             }
         }
 
+        static void SellMedicine(List<Medicine> inventory, string name, int amount, bool hasPrescription = false)
+        {
+            Medicine? med = FindMedicine(inventory, name);
+            if (med == null)
+            {
+                Console.WriteLine($"Помилка: '{name}' не знайдено в базі.");
+                return;
+            }
+
+            if (med.RequiresPrescription && !hasPrescription)
+            {
+                Console.WriteLine($"Відмова: '{med.Name}' відпускається лише за рецептом лікаря!");
+                return;
+            }
+
+            if (med.Quantity < amount)
+            {
+                Console.WriteLine($"Недостатньо товару. Доступно лише {med.Quantity} шт.");
+                return;
+            }
+
+            med.Quantity -= amount;
+            double totalCost = med.Price * amount;
+            Console.WriteLine($"Успішно продано: {med.Name} ({amount} шт.). До сплати: {totalCost:F2} грн.");
+        }
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -61,19 +87,9 @@ namespace PharmacyApp
             };
 
             ShowInventory(inventory);
-
-            Console.Write("\nВведіть назву препарату для пошуку: ");
-            string query = (Console.ReadLine() ?? "").Trim();
-
-            Medicine? found = FindMedicine(inventory, query);
-            if (found != null)
-            {
-                Console.WriteLine("Знайдено: " + found);
-            }
-            else
-            {
-                Console.WriteLine("Препарат не знайдено.");
-            }
+            SellMedicine(inventory, "Амоксицилін", 2, hasPrescription: false);
+            SellMedicine(inventory, "Амоксицилін", 2, hasPrescription: true);
+            ShowInventory(inventory);
         }
     }
 }
