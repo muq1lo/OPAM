@@ -1,207 +1,154 @@
-﻿// Program.cs
-using System;
-using System.Collections.Generic;
+﻿using System;
 
-namespace PharmacyApp
+class Program
 {
-    class Medicine
+    const int Capacity = 100;
+    static int[] medIds = new int[Capacity];
+    static string[] medNames = new string[Capacity];
+    static int[] medCategoryIds = new int[Capacity];
+    static int[] medQuantities = new int[Capacity];
+    static int[] medCosts = new int[Capacity];
+    static DateTime[] medDates = new DateTime[Capacity];
+    static int medCount = 0;
+    static int nextMedId = 1;
+
+    const int CatCapacity = 20;
+    static int[] catIds = new int[CatCapacity];
+    static string[] catNames = new string[CatCapacity];
+    static bool[] catActive = new bool[CatCapacity];
+    static int catCount = 0;
+    static int nextCatId = 1;
+
+    static string ReadText(string prompt)
     {
-        public string Name { get; set; }
-        public double Price { get; set; }
-        public int Quantity { get; set; }
-        public bool RequiresPrescription { get; set; }
-
-        public Medicine(string name, double price, int quantity, bool requiresPrescription = false)
+        while (true)
         {
-            Name = name;
-            Price = price;
-            Quantity = quantity;
-            RequiresPrescription = requiresPrescription;
-        }
-
-        public override string ToString()
-        {
-            string rxStatus = RequiresPrescription ? "За рецептом" : "Без рецепта";
-            return $"{Name,-15} | Ціна: {Price,6:F2} грн | Залишок: {Quantity,3} шт. | {rxStatus}";
+            Console.Write(prompt);
+            string? input = Console.ReadLine();
+            if (!string.IsNullOrWhiteSpace(input))
+                return input.Trim();
+            Console.WriteLine("Поле не може бути порожнім.");
         }
     }
 
-    class Pharmacy
+    static int ReadInt(string prompt, int min, int max)
     {
-        public string Title { get; set; }
-        public List<Medicine> Inventory { get; set; }
-        public double Revenue { get; private set; }
-
-        public Pharmacy(string title)
+        while (true)
         {
-            Title = title;
-            Inventory = new List<Medicine>();
-            Revenue = 0.0;
-        }
-
-        public Medicine? FindMedicine(string searchName)
-        {
-            foreach (var item in Inventory)
-            {
-                if (item.Name.Equals(searchName, StringComparison.OrdinalIgnoreCase))
-                {
-                    return item;
-                }
-            }
-            return null;
-        }
-
-        public void AddMedicine(string name, double price, int quantity, bool requiresPrescription = false)
-        {
-            Medicine? existing = FindMedicine(name);
-            if (existing != null)
-            {
-                existing.Quantity += quantity;
-                existing.Price = price;
-                Console.WriteLine($"Оновлено запаси '{existing.Name}'. Новий залишок: {existing.Quantity} шт.");
-            }
-            else
-            {
-                Inventory.Add(new Medicine(name, price, quantity, requiresPrescription));
-                Console.WriteLine($"Додано новий препарат: '{name}'.");
-            }
-        }
-
-        public void ShowInventory()
-        {
-            Console.WriteLine($"\n=== Аптека «{Title}» — Каталог ===");
-            if (Inventory.Count == 0)
-            {
-                Console.WriteLine("Склад порожній.");
-                return;
-            }
-            foreach (var item in Inventory)
-            {
-                Console.WriteLine(item);
-            }
-            Console.WriteLine($"Поточна каса: {Revenue:F2} грн");
-        }
-
-        public void SellMedicine(string name, int amount, bool hasPrescription = false)
-        {
-            Medicine? med = FindMedicine(name);
-            if (med == null)
-            {
-                Console.WriteLine($"Помилка: '{name}' не знайдено.");
-                return;
-            }
-
-            if (amount <= 0)
-            {
-                Console.WriteLine("Помилка: кількість має бути більшою за нуль.");
-                return;
-            }
-
-            if (med.RequiresPrescription && !hasPrescription)
-            {
-                Console.WriteLine($"Відмова: '{med.Name}' відпускається тільки за рецептом!");
-                return;
-            }
-
-            if (med.Quantity < amount)
-            {
-                Console.WriteLine($"Недостатньо товару. Доступно: {med.Quantity} шт.");
-                return;
-            }
-
-            med.Quantity -= amount;
-            double totalCost = med.Price * amount;
-            Revenue += totalCost;
-            Console.WriteLine($"Чек: {med.Name} x{amount} = {totalCost:F2} грн. Дякуємо за покупку!");
+            Console.Write(prompt);
+            if (int.TryParse(Console.ReadLine(), out int val) && val >= min && val <= max)
+                return val;
+            Console.WriteLine($"Введіть ціле число в межах від {min} до {max}.");
         }
     }
 
-    class Program
+    static int CategoryIndexById(int id)
     {
-        static bool ParseYesNo(string input)
+        for (int i = 0; i < catCount; i++)
         {
-            string normalized = input.Trim().ToLower();
-            return normalized == "т" || normalized == "так" || normalized == "y" || normalized == "yes";
+            if (catIds[i] == id)
+                return i;
+        }
+        return -1;
+    }
+
+    static string CategoryName(int id)
+    {
+        int idx = CategoryIndexById(id);
+        if (idx >= 0)
+            return catNames[idx];
+        return "(невідома)";
+    }
+
+    static void AddCategory()
+    {
+        if (catCount >= CatCapacity)
+        {
+            Console.WriteLine("Довідник категорій заповнений.");
+            return;
         }
 
-        static void Main(string[] args)
+        string name = ReadText("Назва категорії: ");
+        for (int i = 0; i < catCount; i++)
         {
-            Console.OutputEncoding = System.Text.Encoding.UTF8;
-
-            Pharmacy pharmacy = new Pharmacy("Здоров'я Плюс");
-            pharmacy.AddMedicine("Парацетамол", 45.0, 20);
-            pharmacy.AddMedicine("Ібупрофен", 85.5, 15);
-            pharmacy.AddMedicine("Амоксицилін", 160.0, 10, requiresPrescription: true);
-            pharmacy.AddMedicine("Вітамін C", 120.0, 30);
-
-            while (true)
+            if (catNames[i].ToLower() == name.ToLower())
             {
-                Console.WriteLine("\n--- МЕНЮ ---");
-                Console.WriteLine("1. Показати каталог та касу");
-                Console.WriteLine("2. Знайти препарат");
-                Console.WriteLine("3. Продати препарат");
-                Console.WriteLine("4. Додати/поповнити препарат на склад");
-                Console.WriteLine("0. Вихід");
-                Console.Write("Оберіть дію: ");
-
-                string choice = (Console.ReadLine() ?? "").Trim();
-
-                switch (choice)
-                {
-                    case "1":
-                        pharmacy.ShowInventory();
-                        break;
-
-                    case "2":
-                        Console.Write("Назва препарату: ");
-                        string searchName = (Console.ReadLine() ?? "").Trim();
-                        Medicine? med = pharmacy.FindMedicine(searchName);
-                        Console.WriteLine(med != null ? med.ToString() : "Препарат не знайдено.");
-                        break;
-
-                    case "3":
-                        Console.Write("Назва препарату: ");
-                        string sellName = (Console.ReadLine() ?? "").Trim();
-                        Console.Write("Кількість: ");
-                        if (!int.TryParse(Console.ReadLine(), out int amount))
-                        {
-                            Console.WriteLine("Введіть коректне число.");
-                            break;
-                        }
-                        Console.Write("Чи є у клієнта рецепт? (т/н): ");
-                        bool hasRx = ParseYesNo(Console.ReadLine() ?? "");
-                        pharmacy.SellMedicine(sellName, amount, hasRx);
-                        break;
-
-                    case "4":
-                        Console.Write("Назва препарату: ");
-                        string addName = (Console.ReadLine() ?? "").Trim();
-                        Console.Write("Ціна за одиницю (грн): ");
-                        if (!double.TryParse(Console.ReadLine(), out double price))
-                        {
-                            Console.WriteLine("Некоректна ціна.");
-                            break;
-                        }
-                        Console.Write("Кількість упаковок: ");
-                        if (!int.TryParse(Console.ReadLine(), out int qty))
-                        {
-                            Console.WriteLine("Некоректна кількість.");
-                            break;
-                        }
-                        Console.Write("Потрібен рецепт? (т/н): ");
-                        bool reqRx = ParseYesNo(Console.ReadLine() ?? "");
-                        pharmacy.AddMedicine(addName, price, qty, reqRx);
-                        break;
-
-                    case "0":
-                        Console.WriteLine("Роботу завершено.");
-                        return;
-
-                    default:
-                        Console.WriteLine("Невірний вибір. Спробуйте ще раз.");
-                        break;
-                }
+                Console.WriteLine("Така категорія вже є в довіднику.");
+                return;
             }
         }
+
+        catIds[catCount] = nextCatId;
+        catNames[catCount] = name;
+        catActive[catCount] = true;
+        catCount++;
+        nextCatId++;
+        Console.WriteLine("Категорію додано.");
+    }
+
+    static void ShowCategories()
+    {
+        Console.WriteLine("\n=== Довідник категорій ===");
+        if (catCount == 0)
+        {
+            Console.WriteLine("Довідник порожній.");
+            return;
+        }
+
+        for (int i = 0; i < catCount; i++)
+        {
+            string status = catActive[i] ? "[Активна]" : "[Вимкнена]";
+            Console.WriteLine($"{i + 1}. ID={catIds[i]} | {catNames[i]} | {status}");
+        }
+    }
+
+    static void DeactivateCategory()
+    {
+        if (catCount == 0)
+        {
+            Console.WriteLine("Довідник порожній.");
+            return;
+        }
+
+        ShowCategories();
+        int num = ReadInt("Оберіть номер позиції для вимкнення (0 — скасувати): ", 0, catCount);
+        if (num == 0)
+            return;
+
+        int idx = num - 1;
+        if (!catActive[idx])
+        {
+            Console.WriteLine("Ця категорія вже вимкнена.");
+            return;
+        }
+
+        catActive[idx] = false;
+        Console.WriteLine($"Категорію «{catNames[idx]}» вимкнено. Старі записи збережуть назву, нові її не отримають.");
+    }
+
+    static void SeedInitialData()
+    {
+        catIds[0] = 1; catNames[0] = "Знеболювальні"; catActive[0] = true;
+        catIds[1] = 2; catNames[1] = "Антибіотики"; catActive[1] = true;
+        catIds[2] = 3; catNames[2] = "Вітаміни"; catActive[2] = true;
+        catIds[3] = 4; catNames[3] = "Шлунково-кишкові"; catActive[3] = false;
+        catCount = 4;
+        nextCatId = 5;
+
+        medIds[0] = 1; medNames[0] = "Ібупрофен"; medCategoryIds[0] = 1; medQuantities[0] = 2; medCosts[0] = 180; medDates[0] = new DateTime(2026, 1, 15);
+        medIds[1] = 2; medNames[1] = "Амоксицилін"; medCategoryIds[1] = 2; medQuantities[1] = 1; medCosts[1] = 240; medDates[1] = new DateTime(2026, 2, 10);
+        medIds[2] = 3; medNames[2] = "Вітамін D3"; medCategoryIds[2] = 3; medQuantities[2] = 3; medCosts[2] = 450; medDates[2] = new DateTime(2026, 2, 20);
+        medIds[3] = 4; medNames[3] = "Омепразол"; medCategoryIds[3] = 4; medQuantities[3] = 2; medCosts[3] = 210; medDates[3] = new DateTime(2026, 3, 5);
+        medCount = 4;
+        nextMedId = 5;
+    }
+
+    static void Main()
+    {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        SeedInitialData();
+        ShowCategories();
+        Console.WriteLine("Перевірка перекладу коду 2 -> " + CategoryName(2));
+        Console.WriteLine("Перевірка неіснуючого коду 99 -> " + CategoryName(99));
     }
 }
