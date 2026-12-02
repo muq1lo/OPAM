@@ -42,6 +42,17 @@ class Program
         }
     }
 
+    static DateTime ReadDate(string prompt)
+    {
+        while (true)
+        {
+            Console.Write(prompt);
+            if (DateTime.TryParse(Console.ReadLine(), out DateTime dt))
+                return dt;
+            Console.WriteLine("Невірний формат дати (приклад: 2026-03-15 або 15.03.2026).");
+        }
+    }
+
     static int CategoryIndexById(int id)
     {
         for (int i = 0; i < catCount; i++)
@@ -58,6 +69,38 @@ class Program
         if (idx >= 0)
             return catNames[idx];
         return "(невідома)";
+    }
+
+    static int SelectActiveCategoryId()
+    {
+        int[] activeIndices = new int[CatCapacity];
+        int activeCount = 0;
+
+        for (int i = 0; i < catCount; i++)
+        {
+            if (catActive[i])
+            {
+                activeIndices[activeCount] = i;
+                activeCount++;
+            }
+        }
+
+        if (activeCount == 0)
+        {
+            Console.WriteLine("Немає активних категорій у довіднику.");
+            return -1;
+        }
+
+        Console.WriteLine("Активні категорії:");
+        for (int i = 0; i < activeCount; i++)
+        {
+            int idx = activeIndices[i];
+            Console.WriteLine($"{i + 1}. {catNames[idx]}");
+        }
+
+        int choice = ReadInt("Оберіть номер категорії: ", 1, activeCount);
+        int selectedIdx = activeIndices[choice - 1];
+        return catIds[selectedIdx];
     }
 
     static void AddCategory()
@@ -123,7 +166,128 @@ class Program
         }
 
         catActive[idx] = false;
-        Console.WriteLine($"Категорію «{catNames[idx]}» вимкнено. Старі записи збережуть назву, нові її не отримають.");
+        Console.WriteLine($"Категорію «{catNames[idx]}» вимкнено.");
+    }
+
+    static void AddRecord()
+    {
+        if (medCount >= Capacity)
+        {
+            Console.WriteLine("Сховище записів заповнене.");
+            return;
+        }
+
+        int chosenCatId = SelectActiveCategoryId();
+        if (chosenCatId < 0)
+            return;
+
+        string name = ReadText("Назва препарату: ");
+        int qty = ReadInt("Кількість упаковок: ", 1, 10000);
+        int cost = ReadInt("Сума чека/вартості (грн): ", 1, 1000000);
+        DateTime dt = ReadDate("Дата відпуску/приходу (рррр-мм-дд): ");
+
+        medIds[medCount] = nextMedId;
+        medNames[medCount] = name;
+        medCategoryIds[medCount] = chosenCatId;
+        medQuantities[medCount] = qty;
+        medCosts[medCount] = cost;
+        medDates[medCount] = dt;
+        medCount++;
+        nextMedId++;
+        Console.WriteLine("Запис додано.");
+    }
+
+    static void ShowRecords()
+    {
+        Console.WriteLine("\n=== Записи аптеки ===");
+        if (medCount == 0)
+        {
+            Console.WriteLine("Записів немає.");
+            return;
+        }
+
+        for (int i = 0; i < medCount; i++)
+        {
+            string catLabel = CategoryName(medCategoryIds[i]);
+            Console.WriteLine(
+                $"{i + 1}. [ID {medIds[i]}] {medNames[i]} | Категорія: {catLabel} | " +
+                $"К-сть: {medQuantities[i]} | Сума: {medCosts[i]} грн | Дата: {medDates[i]:yyyy-MM-dd}");
+        }
+    }
+
+    static void SearchRecord()
+    {
+        if (medCount == 0)
+        {
+            Console.WriteLine("Записів немає.");
+            return;
+        }
+
+        string query = ReadText("Введіть назву або частину назви препарату: ").ToLower();
+        bool found = false;
+        for (int i = 0; i < medCount; i++)
+        {
+            if (medNames[i].ToLower().Contains(query))
+            {
+                Console.WriteLine(
+                    $"[ID {medIds[i]}] {medNames[i]} | Категорія: {CategoryName(medCategoryIds[i])} | " +
+                    $"К-сть: {medQuantities[i]} | Сума: {medCosts[i]} грн | Дата: {medDates[i]:yyyy-MM-dd}");
+                found = true;
+            }
+        }
+        if (!found)
+            Console.WriteLine("Нічого не знайдено.");
+    }
+
+    static void EditRecord()
+    {
+        if (medCount == 0)
+        {
+            Console.WriteLine("Записів немає.");
+            return;
+        }
+
+        ShowRecords();
+        int num = ReadInt("Оберіть номер запису для зміни (0 — скасувати): ", 0, medCount);
+        if (num == 0)
+            return;
+
+        int idx = num - 1;
+        medNames[idx] = ReadText("Нова назва препарату: ");
+        int newCat = SelectActiveCategoryId();
+        if (newCat >= 0)
+            medCategoryIds[idx] = newCat;
+        medQuantities[idx] = ReadInt("Нова кількість: ", 1, 10000);
+        medCosts[idx] = ReadInt("Нова сума (грн): ", 1, 1000000);
+        medDates[idx] = ReadDate("Нова дата (рррр-мм-дд): ");
+        Console.WriteLine("Запис оновлено.");
+    }
+
+    static void DeleteRecord()
+    {
+        if (medCount == 0)
+        {
+            Console.WriteLine("Записів немає.");
+            return;
+        }
+
+        ShowRecords();
+        int num = ReadInt("Оберіть номер запису для видалення (0 — скасувати): ", 0, medCount);
+        if (num == 0)
+            return;
+
+        int idx = num - 1;
+        for (int i = idx; i < medCount - 1; i++)
+        {
+            medIds[i] = medIds[i + 1];
+            medNames[i] = medNames[i + 1];
+            medCategoryIds[i] = medCategoryIds[i + 1];
+            medQuantities[i] = medQuantities[i + 1];
+            medCosts[i] = medCosts[i + 1];
+            medDates[i] = medDates[i + 1];
+        }
+        medCount--;
+        Console.WriteLine("Запис видалено.");
     }
 
     static void SeedInitialData()
@@ -147,8 +311,6 @@ class Program
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         SeedInitialData();
-        ShowCategories();
-        Console.WriteLine("Перевірка перекладу коду 2 -> " + CategoryName(2));
-        Console.WriteLine("Перевірка неіснуючого коду 99 -> " + CategoryName(99));
+        ShowRecords();
     }
 }
