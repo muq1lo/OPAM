@@ -8,6 +8,7 @@ namespace Barbershop
     internal class Program
     {
         const int Capacity = 100;
+        const string CsvSeparator = ";";
 
         // Масиви третьої сутності — користувачі.
         const int UserCapacity = 50;
@@ -638,6 +639,119 @@ namespace Barbershop
             }
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
+        }
+
+
+        // Екранує текстове поле CSV: лапки подвоюються до огортання поля.
+        static string EscapeCsv(string? value)
+        {
+            if (value == null) return "";
+            bool needQuotes = value.Contains(CsvSeparator) ||
+                value.Contains("\\"") || value.Contains("\\n") || value.Contains("\\r");
+            if (!needQuotes) return value;
+            return "\\"" + value.Replace("\\"", "\\"\\"") + "\\"";
+        }
+
+        // Розбирає один фізичний рядок CSV з урахуванням лапок і подвоєних лапок.
+        // Повертає false, якщо лапки розташовані неправильно або полів не вісім.
+        static bool ParseCsvLine(string line, out string[] fields)
+        {
+            fields = new string[8];
+            int fieldIndex = 0;
+            int i = 0;
+            while (i < line.Length)
+            {
+                if (fieldIndex >= fields.Length) return false;
+                StringBuilder value = new StringBuilder();
+                if (line[i] == '\\"')
+                {
+                    i++;
+                    bool closed = false;
+                    while (i < line.Length)
+                    {
+                        if (line[i] == '\\"')
+                        {
+                            if (i + 1 < line.Length && line[i + 1] == '\\"')
+                            {
+                                value.Append('\\"');
+                                i += 2;
+                            }
+                            else
+                            {
+                                i++;
+                                closed = true;
+                                break;
+                            }
+                        }
+                        else value.Append(line[i++]);
+                    }
+                    if (!closed) return false;
+                    if (i < line.Length && !line.Substring(i).StartsWith(CsvSeparator, StringComparison.Ordinal))
+                        return false;
+                }
+                else
+                {
+                    while (i < line.Length && !line.Substring(i).StartsWith(CsvSeparator, StringComparison.Ordinal))
+                    {
+                        if (line[i] == '\\"') return false;
+                        value.Append(line[i++]);
+                    }
+                }
+
+                fields[fieldIndex++] = value.ToString();
+                if (i < line.Length)
+                {
+                    i += CsvSeparator.Length;
+                    if (i == line.Length)
+                    {
+                        if (fieldIndex >= fields.Length) return false;
+                        fields[fieldIndex++] = "";
+                    }
+                }
+            }
+            return fieldIndex == fields.Length;
+        }
+
+        // Експортує записи у CSV, сумісний з Excel та LibreOffice.
+        static void ExportCsv(int[] ids, string[] clients, string[] masters,
+            int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
+            bool[] completed, int count)
+        {
+            string path = PathTo("records.csv");
+            string[] lines = new string[count + 1];
+            lines[0] = string.Join(CsvSeparator, "Номер", "Клієнт", "Майстер",
+                "Код послуги", "Дата й час", "Тривалість", "Вартість", "Виконано");
+            for (int i = 0; i < count; i++)
+            {
+                lines[i + 1] = string.Join(CsvSeparator,
+                    ids[i].ToString(CultureInfo.InvariantCulture),
+                    EscapeCsv(clients[i]), EscapeCsv(masters[i]),
+                    serviceCodes[i].ToString(CultureInfo.InvariantCulture),
+                    dates[i].ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
+                    durations[i].ToString(CultureInfo.InvariantCulture),
+                    prices[i].ToString("F2", CultureInfo.InvariantCulture),
+                    completed[i].ToString());
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, new UTF8Encoding(true));
+                Console.WriteLine("Експортовано записів: " + count);
+                Console.WriteLine("CSV-файл: " + path);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine("Папку для експорту не знайдено.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Немає прав для запису CSV-файлу.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine("Не вдалося записати CSV-файл: " + ex.Message);
+                Console.WriteLine("Перевірте, чи не відкритий файл в Excel.");
+            }
         }
 
         // Виводить усі записи, перебираючи тільки заповнену частину масивів.
