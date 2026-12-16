@@ -101,7 +101,7 @@ namespace Barbershop
                         case "5": DeleteRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count); Pause(); break;
                         case "6": ShowPivotTable(serviceCodes, dates, prices, count); Pause(); break;
                         case "7": SaveAll(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count, nextId); Pause(); break;
-                        case "8": LoadAll(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); currentRole = roles[currentUserIndex]; Pause(); break;
+                        case "8": LoadAll(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); if (currentUserIndex >= 0) currentRole = roles[currentUserIndex]; else { Console.WriteLine("Обліковий запис не знайдено. Завершуємо сеанс."); running = false; } Pause(); break;
                         case "9": ShowSummary(ids, masters, dates, durations, prices, count); Pause(); break;
                         case "10": ManageCategories(); Pause(); break;
                         case "11": FillSampleRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); Pause(); break;
@@ -405,6 +405,7 @@ namespace Barbershop
                 }
             }
 
+            string previousLogin = currentUserIndex >= 0 ? logins[currentUserIndex] : "";
             string categoriesPath = PathTo("categories.txt");
             string recordsPath = PathTo("records.txt");
             string usersPath = PathTo("users.txt");
@@ -546,6 +547,7 @@ namespace Barbershop
                 }
                 else Console.WriteLine("Файл користувачів не знайдено — буде створено адміністратора.");
 
+                hasUnsavedChanges = false;
                 if (catCount == 0)
                 {
                     EnsureDefaultCategories();
@@ -560,14 +562,12 @@ namespace Barbershop
                 // Після завантаження визначаємо індекс поточного користувача за логіном.
                 if (currentUserIndex >= 0)
                 {
-                    string activeLogin = logins[currentUserIndex];
                     currentUserIndex = -1;
                     for (int i = 0; i < userCount; i++)
-                        if (logins[i].Equals(activeLogin, StringComparison.OrdinalIgnoreCase) && userActive[i])
+                        if (logins[i].Equals(previousLogin, StringComparison.OrdinalIgnoreCase) && userActive[i])
                         { currentUserIndex = i; break; }
                     if (currentUserIndex >= 0) currentRole = roles[currentUserIndex];
                 }
-                hasUnsavedChanges = false;
                 Console.WriteLine("Завантаження завершено.");
             }
             catch (IOException ex)
