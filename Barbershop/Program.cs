@@ -286,6 +286,7 @@ namespace Barbershop
             Console.Write("Введіть рядок для дослідження: ");
             string value = Console.ReadLine() ?? "";
             int symbolCount = 0;
+            Console.WriteLine("ASCII охоплює коди 0–127; Unicode задає код символу, а UTF-8 — його байтове подання.");
             Console.WriteLine();
             Console.WriteLine($"{"Символ",-12} {"Код Unicode",16} {"Байтів UTF-8",14}");
             foreach (Rune rune in value.EnumerateRunes())
