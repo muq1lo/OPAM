@@ -474,7 +474,7 @@ namespace Barbershop
                             if (string.IsNullOrWhiteSpace(lines[i])) continue;
                             string[] parts = lines[i].Split(';');
                             if (parts.Length != 8 ||
-                                !int.TryParse(parts[0], out int id) ||
+                                !int.TryParse(parts[0], out int id) || id <= 0 || id == int.MaxValue ||
                                 !int.TryParse(parts[3], out int serviceCode) ||
                                 !DateTime.TryParseExact(parts[4], "O", CultureInfo.InvariantCulture,
                                     DateTimeStyles.RoundtripKind, out DateTime date) ||
@@ -826,9 +826,9 @@ namespace Barbershop
                         continue;
                     }
 
-                    if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0)
+                    if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0 || id == int.MaxValue)
                     {
-                        problems[rejected++] = $"рядок {displayLine}: номер «{parts[0]}» не є додатним цілим числом";
+                        problems[rejected++] = $"рядок {displayLine}: номер «{parts[0]}» має бути додатним цілим числом меншим за {int.MaxValue}";
                         continue;
                     }
                     if (!int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int serviceCode) || serviceCode <= 0)
@@ -1192,6 +1192,11 @@ namespace Barbershop
             if (count >= Capacity)
             {
                 Console.WriteLine("Сховище заповнене. Неможливо додати новий запис.");
+                return;
+            }
+            if (nextId <= 0 || nextId == int.MaxValue)
+            {
+                Console.WriteLine("Неможливо створити запис: лічильник номерів досяг граничного значення.");
                 return;
             }
 
