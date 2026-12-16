@@ -10,24 +10,24 @@ namespace Barbershop
             Console.OutputEncoding = Encoding.UTF8;
             bool running = true;
 
+            // У Main залишено тільки цикл меню та виклики відповідних методів.
             while (running)
             {
                 ShowMenu();
                 string? choice = Console.ReadLine();
-                Console.WriteLine();
 
                 switch (choice)
                 {
                     case "1": ShowAbout(); Pause(); break;
-                    case "2": ShowPriceTable(0.5, 4.0, 0.5); Pause(); break;
+                    case "2": ReadAndShowPriceTable(); Pause(); break;
                     case "3": ShowWorkloadTable(); Pause(); break;
-                    case "0": running = false; Console.WriteLine("До побачення!"); break;
+                    case "0": running = false; ShowGoodbye(); break;
                     default: ShowInvalidChoice(); Pause(); break;
                 }
             }
         }
 
-        // Відображає головне меню програми.
+        // Виводить головне меню.
         static void ShowMenu()
         {
             Console.WriteLine("=== БАРБЕРШОП ===");
@@ -38,13 +38,19 @@ namespace Barbershop
             Console.Write("Ваш вибір: ");
         }
 
+        // Виводить повідомлення про завершення програми.
+        static void ShowGoodbye()
+        {
+            Console.WriteLine("До побачення!");
+        }
+
         // Повідомляє про неправильний пункт меню.
         static void ShowInvalidChoice()
         {
             Console.WriteLine("Помилка: такого пункту меню немає.");
         }
 
-        // Зупиняє виведення до натискання клавіші та очищує екран.
+        // Робить паузу та очищує екран після завершення дії.
         static void Pause()
         {
             Console.WriteLine("\nНатисніть будь-яку клавішу для повернення в меню...");
@@ -52,7 +58,7 @@ namespace Barbershop
             Console.Clear();
         }
 
-        // Виводить тему, сутності та поля запису.
+        // Виводить тему проєкту, сутності та типи полів запису.
         static void ShowAbout()
         {
             Console.WriteLine("Тема проєкту: Барбершоп.");
@@ -69,17 +75,76 @@ namespace Barbershop
             Console.WriteLine("Підсумкові показники: завантаженість майстрів і виручка за тиждень.");
         }
 
-        // Обчислює вартість послуги за тривалістю та погодинною ставкою.
+        // Читає дійсне число, повторюючи запит, доки значення не буде в межах.
+        static double ReadDouble(string prompt, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string? input = Console.ReadLine();
+
+                if (!double.TryParse(input, out double value))
+                {
+                    Console.WriteLine("Помилка: потрібно ввести число.");
+                    continue;
+                }
+
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: значення має бути в межах від {min} до {max}.");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        // Читає ціле число, повторюючи запит, доки значення не буде в межах.
+        static int ReadInt(string prompt, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string? input = Console.ReadLine();
+
+                if (!int.TryParse(input, out int value))
+                {
+                    Console.WriteLine("Помилка: потрібно ввести ціле число.");
+                    continue;
+                }
+
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: значення має бути в межах від {min} до {max}.");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        // Обчислює та повертає вартість послуги за тривалістю і погодинною ставкою.
         static double CalculateCost(double hours, double rate)
         {
             return hours * rate;
         }
 
-        // Табулює вартість послуги на заданому проміжку з указаним кроком.
+        // Запитує межі та крок табуляції, після чого передає їх методу таблиці.
+        static void ReadAndShowPriceTable()
+        {
+            double start = ReadDouble("Початок (години, 0,5–11,9): ", 0.5, 11.9);
+            double end = ReadDouble("Кінець (години): ", start + 0.1, 12.0);
+            double step = ReadDouble("Крок табуляції (години): ", 0.1, 12.0);
+
+            ShowPriceTable(start, end, step);
+        }
+
+        // Табулює вартість послуги. Параметри: початок, кінець і крок.
         static void ShowPriceTable(double start, double end, double step)
         {
             const double pricePerHour = 350.0;
-            Console.WriteLine("Орієнтовна вартість послуги (350 грн за годину)");
+
+            Console.WriteLine("\nОрієнтовна вартість послуги (350 грн за годину)");
             Console.WriteLine($"{"Тривалість, год.",-20}{"Вартість, грн",16}");
 
             for (double hours = start; hours <= end + 1e-9; hours += step)
@@ -89,72 +154,96 @@ namespace Barbershop
             }
         }
 
-        // Повертає назву дня тижня за його індексом.
+        // Повертає коротку назву дня за його порядковим номером.
         static string GetDayName(int index)
         {
             string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
+
             if (index < days.Length)
                 return days[index];
+
             return "День " + (index + 1);
         }
 
-        // Виводить таблицю робочих годин майстрів із підсумками.
+        // Запитує розміри таблиці, створює масив і запускає введення та виведення даних.
         static void ShowWorkloadTable()
         {
-            Console.Write("Введіть кількість майстрів (рядків): ");
-            if (!int.TryParse(Console.ReadLine(), out int rows) || rows <= 0)
-            {
-                Console.WriteLine("Помилка: введіть додатне ціле число.");
-                return;
-            }
-
-            Console.Write("Введіть кількість днів (стовпців): ");
-            if (!int.TryParse(Console.ReadLine(), out int columns) || columns <= 0)
-            {
-                Console.WriteLine("Помилка: введіть додатне ціле число.");
-                return;
-            }
+            int rows = ReadInt("Введіть кількість майстрів (1–50): ", 1, 50);
+            int columns = ReadInt("Введіть кількість днів (1–7): ", 1, 7);
 
             double[,] hours = new double[rows, columns];
-            double[] rowTotals = new double[rows];
-            double[] columnTotals = new double[columns];
 
+            ReadWorkloadData(hours, rows, columns);
+            PrintWorkloadTable(hours, rows, columns);
+        }
+
+        // Заповнює масив кількістю робочих годин кожного майстра за кожен день.
+        static void ReadWorkloadData(double[,] hours, int rows, int columns)
+        {
             for (int row = 0; row < rows; row++)
             {
                 for (int col = 0; col < columns; col++)
                 {
-                    Console.Write($"Години роботи майстра {row + 1}, {GetDayName(col)}: ");
-                    if (!double.TryParse(Console.ReadLine(), out hours[row, col]) || hours[row, col] < 0)
-                    {
-                        Console.WriteLine("Помилка: введіть невід'ємне число.");
-                        return;
-                    }
-                    rowTotals[row] += hours[row, col];
-                    columnTotals[col] += hours[row, col];
+                    string prompt = $"Години роботи майстра {row + 1}, {GetDayName(col)} (0–24): ";
+                    hours[row, col] = ReadDouble(prompt, 0, 24);
                 }
             }
+        }
 
+        // Повертає суму годин одного майстра за всі вибрані дні.
+        static double CalculateRowTotal(double[,] hours, int row, int columns)
+        {
+            double total = 0;
+
+            for (int col = 0; col < columns; col++)
+                total += hours[row, col];
+
+            return total;
+        }
+
+        // Повертає суму годин усіх майстрів за один день.
+        static double CalculateColumnTotal(double[,] hours, int column, int rows)
+        {
+            double total = 0;
+
+            for (int row = 0; row < rows; row++)
+                total += hours[row, column];
+
+            return total;
+        }
+
+        // Виводить заповнену таблицю та підсумки по рядках, стовпцях і загалом.
+        static void PrintWorkloadTable(double[,] hours, int rows, int columns)
+        {
             Console.WriteLine();
             Console.Write($"{"Майстер",-14}");
+
             for (int col = 0; col < columns; col++)
                 Console.Write($"{GetDayName(col),10}");
+
             Console.WriteLine($"{"Разом",12}");
 
             for (int row = 0; row < rows; row++)
             {
                 Console.Write($"{("Майстер " + (row + 1)),-14}");
+
                 for (int col = 0; col < columns; col++)
                     Console.Write($"{hours[row, col],10:F1}");
-                Console.WriteLine($"{rowTotals[row],12:F1}");
+
+                double rowTotal = CalculateRowTotal(hours, row, columns);
+                Console.WriteLine($"{rowTotal,12:F1}");
             }
 
             Console.Write($"{"Разом",-14}");
-            for (int col = 0; col < columns; col++)
-                Console.Write($"{columnTotals[col],10:F1}");
-
             double grandTotal = 0;
+
             for (int col = 0; col < columns; col++)
-                grandTotal += columnTotals[col];
+            {
+                double columnTotal = CalculateColumnTotal(hours, col, rows);
+                Console.Write($"{columnTotal,10:F1}");
+                grandTotal += columnTotal;
+            }
+
             Console.WriteLine($"{grandTotal,12:F1}");
         }
     }
