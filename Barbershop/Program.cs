@@ -225,13 +225,28 @@ namespace Barbershop
             Console.WriteLine("Поточний запис:");
             Console.WriteLine($"{ids[index]} | {clients[index]} | {masters[index]} | послуга {serviceCodes[index]} | {dates[index]:dd.MM.yyyy HH:mm} | {durations[index]} хв. | {prices[index]:F2} грн | виконано: {(completed[index] ? "так" : "ні")}");
 
-            Console.Write($"Клієнт [{clients[index]}]: ");
-            string? text = Console.ReadLine();
-            if (!string.IsNullOrWhiteSpace(text)) clients[index] = text.Trim();
+            string? text;
+            while (true)
+            {
+                Console.Write($"Клієнт [{clients[index]}] (Enter — без змін): ");
+                text = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(text)) break;
+                string normalized = Normalize(text);
+                if (LooksLikeName(normalized) && normalized.Length <= 40)
+                { clients[index] = normalized; break; }
+                Console.WriteLine("Некоректне ім’я: потрібні щонайменше дві літери, без цифр; максимум 40 символів.");
+            }
 
-            Console.Write($"Майстер [{masters[index]}]: ");
-            text = Console.ReadLine();
-            if (!string.IsNullOrWhiteSpace(text)) masters[index] = text.Trim();
+            while (true)
+            {
+                Console.Write($"Майстер [{masters[index]}] (Enter — без змін): ");
+                text = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(text)) break;
+                string normalized = Normalize(text);
+                if (LooksLikeName(normalized) && normalized.Length <= 30)
+                { masters[index] = normalized; break; }
+                Console.WriteLine("Некоректне ім’я: потрібні щонайменше дві літери, без цифр; максимум 30 символів.");
+            }
 
             Console.Write($"Послуга [{CategoryName(serviceCodes[index])}] (1 — змінити, Enter — без змін): ");
             text = Console.ReadLine();
@@ -316,8 +331,8 @@ namespace Barbershop
                 return;
             }
 
-            string client = ReadText("Клієнт: ");
-            string master = ReadText("Майстер: ");
+            string client = ReadName("Клієнт (ім’я та прізвище): ", 40);
+            string master = ReadName("Майстер: ", 30);
             int serviceCode = SelectActiveCategory();
             if (serviceCode < 0) return;
             DateTime date = ReadDate("Дата й час (дд.мм.рррр ГГ:хх): ");
@@ -340,17 +355,61 @@ namespace Barbershop
             Console.WriteLine($"Запис успішно додано. Його номер: {ids[count - 1]}.");
         }
 
-        // Читає непорожній рядок.
+        // Нормалізує текст: прибирає крайні пробіли й стискає повторні пробіли.
+        static string Normalize(string? input)
+        {
+            if (input == null) return "";
+            string result = input.Trim();
+            while (result.Contains("  "))
+                result = result.Replace("  ", " ");
+            return result;
+        }
+
+        // Перевіряє, що рядок містить щонайменше дві літери й лише дозволені символи.
+        static bool LooksLikeName(string value)
+        {
+            int letters = 0;
+            if (value.Length < 2) return false;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (char.IsLetter(c)) letters++;
+                else if (c != ' ' && c != '-' && c != (char)39)
+                    return false;
+            }
+            return letters >= 2;
+        }
+
+        // Читає ім'я або назву з нормалізацією, обмеженням довжини та перевіркою символів.
+        static string ReadName(string prompt, int maxLength)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string value = Normalize(Console.ReadLine());
+                if (!LooksLikeName(value))
+                {
+                    Console.WriteLine("Введіть щонайменше дві літери. Дозволені літери, пробіли, дефіс і апостроф.");
+                    continue;
+                }
+                if (value.Length > maxLength)
+                {
+                    Console.WriteLine($"Довжина не повинна перевищувати {maxLength} символів.");
+                    continue;
+                }
+                return value;
+            }
+        }
+
+        // Читає непорожній текстовий запит після нормалізації.
         static string ReadText(string prompt)
         {
             while (true)
             {
                 Console.Write(prompt);
-                string? value = Console.ReadLine();
-                if (!string.IsNullOrWhiteSpace(value))
-                    return value.Trim();
-
-                Console.WriteLine("Помилка: поле не може бути порожнім.");
+                string value = Normalize(Console.ReadLine());
+                if (value.Length > 0) return value;
+                Console.WriteLine("Помилка: текст не може бути порожнім.");
             }
         }
 
@@ -581,7 +640,7 @@ namespace Barbershop
         static void AddCategory()
         {
             if (catCount >= CatCapacity) { Console.WriteLine("Довідник заповнений."); return; }
-            string name = ReadText("Назва нової послуги: ");
+            string name = ReadName("Назва нової послуги: ", 40);
             for (int i = 0; i < catCount; i++)
                 if (catNames[i].Equals(name, StringComparison.OrdinalIgnoreCase))
                 { Console.WriteLine("Така назва вже є в довіднику."); return; }
