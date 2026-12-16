@@ -65,7 +65,7 @@ namespace Barbershop
                         Pause();
                         break;
                     case "6":
-                        ShowSummary(ids, masters, dates, durations, prices, count);
+                        ShowPivotTable(serviceCodes, dates, prices, count);
                         Pause();
                         break;
                     case "7":
@@ -102,7 +102,7 @@ namespace Barbershop
             Console.WriteLine("3 — пошук записів");
             Console.WriteLine("4 — змінити запис");
             Console.WriteLine("5 — видалити запис");
-            Console.WriteLine("6 — підсумкові показники");
+            Console.WriteLine("6 — зведена таблиця за послугами та місяцями");
             Console.WriteLine("7 — підсумкові показники");
             Console.WriteLine("8 — довідник послуг");
             Console.WriteLine("9 — заповнити прикладами");
@@ -620,6 +620,83 @@ namespace Barbershop
                 if (index >= 0 && catActive[index]) return id;
                 Console.WriteLine("Оберіть код наявної активної послуги.");
             }
+        }
+
+
+        // Будує матрицю: рядки — послуги, стовпці — місяці.
+        // Один параметр перемикає підрахунок кількості записів або суми вартості.
+        static double[,] BuildGrid(int[] serviceCodes, DateTime[] dates,
+            double[] prices, int count, bool sumPrices)
+        {
+            double[,] grid = new double[catCount, 12];
+            for (int k = 0; k < count; k++)
+            {
+                int row = CategoryIndex(serviceCodes[k]);
+                int col = dates[k].Month - 1;
+                if (row >= 0 && col >= 0 && col < 12)
+                {
+                    if (sumPrices) grid[row, col] += prices[k];
+                    else grid[row, col]++;
+                }
+            }
+            return grid;
+        }
+
+        // Виводить зведену таблицю з підсумками по рядках, стовпцях і загалом.
+        static void ShowPivotTable(int[] serviceCodes, DateTime[] dates,
+            double[] prices, int count)
+        {
+            Console.WriteLine("1 — кількість записів");
+            Console.WriteLine("2 — сума вартості записів (грн)");
+            int mode = ReadInt("Оберіть режим: ", 1, 2);
+            bool sumPrices = mode == 2;
+            double[,] grid = BuildGrid(serviceCodes, dates, prices, count, sumPrices);
+            int rows = grid.GetLength(0);
+            int cols = grid.GetLength(1);
+            string[] months = { "Січ", "Лют", "Бер", "Кві", "Тра", "Чер",
+                "Лип", "Сер", "Вер", "Жов", "Лис", "Гру" };
+
+            Console.WriteLine();
+            Console.Write($"{"Послуга",-24}");
+            for (int j = 0; j < cols; j++) Console.Write($"{months[j],9}");
+            Console.WriteLine($"{"Разом",11}");
+
+            double[] colTotals = new double[cols];
+            double grandTotal = 0;
+            double rowTotalsSum = 0;
+
+            for (int i = 0; i < rows; i++)
+            {
+                double rowTotal = 0;
+                Console.Write($"{catNames[i],-24}");
+                for (int j = 0; j < cols; j++)
+                {
+                    rowTotal += grid[i, j];
+                    colTotals[j] += grid[i, j];
+                    Console.Write($"{(sumPrices ? grid[i, j].ToString("F2") : grid[i, j].ToString("F0")),9}");
+                }
+                Console.WriteLine($"{rowTotal,11:F2}");
+                grandTotal += rowTotal;
+                rowTotalsSum += rowTotal;
+            }
+
+            Console.Write($"{"Разом",-24}");
+            double columnTotalsSum = 0;
+            for (int j = 0; j < cols; j++)
+            {
+                Console.Write($"{colTotals[j],9:F2}");
+                columnTotalsSum += colTotals[j];
+            }
+            Console.WriteLine($"{grandTotal,11:F2}");
+
+            Console.WriteLine($"Сума підсумків рядків: {rowTotalsSum:F2}");
+            Console.WriteLine($"Сума підсумків стовпців: {columnTotalsSum:F2}");
+            Console.WriteLine(Math.Abs(rowTotalsSum - columnTotalsSum) < 0.000001
+                ? "Перевірка пройдена: підсумки рядків і стовпців збігаються."
+                : "Помилка: підсумки рядків і стовпців не збігаються.");
+
+            if (count == 0)
+                Console.WriteLine("У сховищі немає записів — таблиця містить нульові значення.");
         }
 
         // Робить паузу перед поверненням до меню.
