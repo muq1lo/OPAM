@@ -8,9 +8,18 @@ namespace Barbershop
     {
         const int Capacity = 100;
 
+        // Довідник послуг: код, назва та ознака активності.
+        const int CatCapacity = 20;
+        static int[] catIds = new int[CatCapacity];
+        static string[] catNames = new string[CatCapacity];
+        static bool[] catActive = new bool[CatCapacity];
+        static int catCount = 0;
+        static int nextCatId = 1;
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
+            EnsureDefaultCategories();
 
             // Паралельні масиви: однаковий індекс у кожному масиві — один запис.
             int[] ids = new int[Capacity];
@@ -64,6 +73,15 @@ namespace Barbershop
                             durations, prices, completed, ref count, ref nextId);
                         Pause();
                         break;
+                    case "8":
+                        ManageCategories();
+                        Pause();
+                        break;
+                    case "9":
+                        FillSampleRecords(ids, clients, masters, serviceCodes, dates,
+                            durations, prices, completed, ref count, ref nextId);
+                        Pause();
+                        break;
                     case "0":
                         running = false;
                         Console.WriteLine("До побачення!");
@@ -83,11 +101,12 @@ namespace Barbershop
             Console.WriteLine("1 — показати всі записи");
             Console.WriteLine("2 — додати запис");
             Console.WriteLine("3 — пошук записів");
-            Console.WriteLine("3 — пошук записів");
             Console.WriteLine("4 — змінити запис");
             Console.WriteLine("5 — видалити запис");
             Console.WriteLine("6 — підсумкові показники");
             Console.WriteLine("7 — заповнити прикладами (5–7 записів)");
+            Console.WriteLine("8 — довідник послуг");
+            Console.WriteLine("9 — заповнити прикладами");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -492,6 +511,113 @@ namespace Barbershop
             }
 
             return totalMinutes / 60.0;
+        }
+
+
+        // Додає початкові послуги, якщо довідник ще порожній.
+        static void EnsureDefaultCategories()
+        {
+            if (catCount > 0) return;
+            AddCategoryDirect("Стрижка");
+            AddCategoryDirect("Стрижка бороди");
+            AddCategoryDirect("Комплекс");
+            AddCategoryDirect("Гоління");
+        }
+
+        // Додає послугу з унікальною назвою.
+        static void AddCategoryDirect(string name)
+        {
+            if (catCount >= CatCapacity) return;
+            for (int i = 0; i < catCount; i++)
+                if (catNames[i].Equals(name, StringComparison.OrdinalIgnoreCase)) return;
+            catIds[catCount] = nextCatId++;
+            catNames[catCount] = name;
+            catActive[catCount] = true;
+            catCount++;
+        }
+
+        // Перетворює код послуги на назву; невідомий код не спричиняє помилки.
+        static string CategoryName(int id)
+        {
+            for (int i = 0; i < catCount; i++)
+                if (catIds[i] == id) return catNames[i];
+            return "(невідома)";
+        }
+
+        // Повертає індекс послуги за кодом або -1.
+        static int CategoryIndex(int id)
+        {
+            for (int i = 0; i < catCount; i++)
+                if (catIds[i] == id) return i;
+            return -1;
+        }
+
+        // Показує довідник і дозволяє додати або вимкнути послугу.
+        static void ManageCategories()
+        {
+            bool back = false;
+            while (!back)
+            {
+                Console.WriteLine("\n=== ДОВІДНИК ПОСЛУГ ===");
+                ShowCategories();
+                Console.WriteLine("1 — додати послугу");
+                Console.WriteLine("2 — вимкнути послугу");
+                Console.WriteLine("0 — назад");
+                int choice = ReadInt("Ваш вибір: ", 0, 2);
+                if (choice == 1) AddCategory();
+                else if (choice == 2) DeactivateCategory();
+                else back = true;
+            }
+        }
+
+        // Виводить усі послуги, включно з вимкненими.
+        static void ShowCategories()
+        {
+            if (catCount == 0) { Console.WriteLine("Довідник порожній."); return; }
+            Console.WriteLine("Код | Назва послуги | Статус");
+            for (int i = 0; i < catCount; i++)
+                Console.WriteLine($"{catIds[i],3} | {catNames[i],-24} | {(catActive[i] ? "активна" : "вимкнена")}");
+        }
+
+        static void AddCategory()
+        {
+            if (catCount >= CatCapacity) { Console.WriteLine("Довідник заповнений."); return; }
+            string name = ReadText("Назва нової послуги: ");
+            for (int i = 0; i < catCount; i++)
+                if (catNames[i].Equals(name, StringComparison.OrdinalIgnoreCase))
+                { Console.WriteLine("Така назва вже є в довіднику."); return; }
+            AddCategoryDirect(name);
+            Console.WriteLine("Послугу додано.");
+        }
+
+        // Не видаляє послугу фізично, щоб старі записи зберегли її назву.
+        static void DeactivateCategory()
+        {
+            int id = ReadInt("Код послуги для вимкнення: ", 1, int.MaxValue);
+            int index = CategoryIndex(id);
+            if (index < 0) { Console.WriteLine("Послугу не знайдено."); return; }
+            if (!catActive[index]) { Console.WriteLine("Послуга вже вимкнена."); return; }
+            catActive[index] = false;
+            Console.WriteLine($"Послугу «{catNames[index]}» вимкнено. Старі записи збережено.");
+        }
+
+        // Показує активні послуги та повертає код обраної послуги.
+        static int SelectActiveCategory()
+        {
+            int activeCount = 0;
+            Console.WriteLine("Доступні послуги:");
+            for (int i = 0; i < catCount; i++)
+                if (catActive[i])
+                { Console.WriteLine($"{catIds[i]} — {catNames[i]}"); activeCount++; }
+            if (activeCount == 0)
+                throw new InvalidOperationException("Немає активних послуг у довіднику.");
+            while (true)
+            {
+                int id = ReadInt("Введіть код послуги: ", 1, int.MaxValue);
+                int index = CategoryIndex(id);
+                if (index >= 0 && catActive[index]) return id;
+                Console.WriteLine("Оберіть код наявної активної послуги.");
+            }
         }
 
         // Робить паузу перед поверненням до меню.
