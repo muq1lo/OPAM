@@ -9,8 +9,9 @@ namespace Barbershop
         {
             Console.OutputEncoding = Encoding.UTF8;
             bool running = true;
+            double[] values = new double[100];
+            int count = 0;
 
-            // У Main залишено тільки цикл меню та виклики відповідних методів.
             while (running)
             {
                 ShowMenu();
@@ -21,6 +22,15 @@ namespace Barbershop
                     case "1": ShowAbout(); Pause(); break;
                     case "2": ReadAndShowPriceTable(); Pause(); break;
                     case "3": ShowWorkloadTable(); Pause(); break;
+                    case "4":
+                        Console.Write("Введіть значення для додавання: ");
+                        if (double.TryParse(Console.ReadLine(), out double newValue))
+                            AddValue(values, ref count, newValue, values.Length);
+                        else
+                            Console.WriteLine("Помилка: введіть коректне число.");
+                        ShowValues(values, count);
+                        Pause();
+                        break;
                     case "0": running = false; ShowGoodbye(); break;
                     default: ShowInvalidChoice(); Pause(); break;
                 }
@@ -34,6 +44,7 @@ namespace Barbershop
             Console.WriteLine("1 — довідка про програму");
             Console.WriteLine("2 — таблиця вартості послуги");
             Console.WriteLine("3 — завантаженість майстрів за тиждень");
+            Console.WriteLine("4 — додати значення до масиву");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -246,5 +257,29 @@ namespace Barbershop
 
             Console.WriteLine($"{grandTotal,12:F1}");
         }
+
+        // Додає значення в наступну вільну комірку та змінює лічильник через ref.
+        static void AddValue(double[] values, ref int count, double newValue, int capacity)
+        {
+            if (count == capacity)
+            {
+                Console.WriteLine("Місця більше немає.");
+                return;
+            }
+
+            values[count] = newValue;
+            count++;
+            Console.WriteLine("Значення успішно додано.");
+        }
+
+        // Виводить лише заповнену частину масиву з порядковими номерами.
+        static void ShowValues(double[] values, int count)
+        {
+            Console.WriteLine("\nНомер       Значення");
+            for (int i = 0; i < count; i++)
+                Console.WriteLine($"{i + 1,-12}{values[i]:F2}");
+            Console.WriteLine($"Кількість елементів: {count}");
+        }
+
     }
 }
