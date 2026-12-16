@@ -48,7 +48,19 @@ namespace Barbershop
                             durations, prices, completed, ref count, ref nextId);
                         Pause();
                         break;
+                    case "3":
+                        SearchRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count);
+                        Pause();
+                        break;
                     case "4":
+                        EditRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count);
+                        Pause();
+                        break;
+                    case "5":
+                        DeleteRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count);
+                        Pause();
+                        break;
+                    case "6":
                         ShowSummary(ids, masters, dates, durations, prices, count);
                         Pause();
                         break;
@@ -71,7 +83,10 @@ namespace Barbershop
             Console.WriteLine("1 — показати всі записи");
             Console.WriteLine("2 — додати запис");
             Console.WriteLine("3 — заповнити прикладами (5–7 записів)");
-            Console.WriteLine("4 — підсумкові показники");
+            Console.WriteLine("3 — пошук записів");
+            Console.WriteLine("4 — змінити запис");
+            Console.WriteLine("5 — видалити запис");
+            Console.WriteLine("6 — підсумкові показники");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -129,6 +144,56 @@ namespace Barbershop
             Console.WriteLine($"Додано тестових записів: {added}.");
             if (added == 0)
                 Console.WriteLine("Сховище заповнене.");
+        }
+
+        // Пошук за частиною імені клієнта або майстра та за діапазоном ціни.
+        static void SearchRecords(int[] ids, string[] clients, string[] masters, int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices, bool[] completed, int count)
+        {
+            if (count == 0) { Console.WriteLine("Сховище порожнє."); return; }
+            Console.WriteLine("1 — пошук за клієнтом");
+            Console.WriteLine("2 — пошук за майстром");
+            Console.WriteLine("3 — пошук за діапазоном ціни");
+            int option = ReadInt("Ваш вибір: ", 1, 3);
+            if (option == 3)
+            {
+                double from = ReadDouble("Мінімальна ціна: ", 0, 100000);
+                double to = ReadDouble("Максимальна ціна: ", 0, 100000);
+                while (from > to)
+                {
+                    Console.WriteLine("Нижня межа не може бути більшою за верхню.");
+                    from = ReadDouble("Мінімальна ціна: ", 0, 100000);
+                    to = ReadDouble("Максимальна ціна: ", 0, 100000);
+                }
+                int found = 0;
+                for (int i = 0; i < count; i++)
+                    if (prices[i] >= from && prices[i] <= to)
+                    { PrintRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, i); found++; }
+                Console.WriteLine($"Знайдено записів: {found}.");
+                return;
+            }
+            string query = ReadText(option == 1 ? "Введіть ім'я або частину імені клієнта: " : "Введіть ім'я або частину імені майстра: ");
+            int matches = 0;
+            for (int i = 0; i < count; i++)
+            {
+                string field = option == 1 ? clients[i] : masters[i];
+                if (field.Contains(query))
+                { PrintRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, i); matches++; }
+            }
+            Console.WriteLine(matches == 0 ? "За вашим запитом нічого не знайдено." : $"Знайдено записів: {matches}.");
+        }
+
+        // Виводить один запис за його індексом у паралельних масивах.
+        static void PrintRecord(int[] ids, string[] clients, string[] masters, int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices, bool[] completed, int index)
+        {
+            string status = completed[index] ? "так" : "ні";
+            Console.WriteLine($"{ids[index]} | {clients[index]} | {masters[index]} | послуга {serviceCodes[index]} | {dates[index]:dd.MM.yyyy HH:mm} | {durations[index]} хв. | {prices[index]:F2} грн | виконано: {status}");
+        }
+
+        // Повертає індекс запису за унікальним номером або -1, якщо його немає.
+        static int FindIndexById(int[] ids, int count, int id)
+        {
+            for (int i = 0; i < count; i++) if (ids[i] == id) return i;
+            return -1;
         }
 
         // Збирає всі поля, перевіряє їх і записує повний запис у паралельні масиви.
