@@ -248,11 +248,71 @@ namespace Barbershop
             }
         }
 
-        // Підсумкові показники буде розраховано окремими методами.
+        // Виводить виручку за поточний календарний тиждень і завантаженість майстрів.
         static void ShowSummary(int[] ids, string[] masters, DateTime[] dates,
             int[] durations, double[] prices, int count)
         {
-            Console.WriteLine("Підсумкові показники буде розраховано після додавання записів.");
+            if (count == 0)
+            {
+                Console.WriteLine("Немає записів для розрахунку підсумків.");
+                return;
+            }
+
+            double weeklyRevenue = CalculateWeeklyRevenue(dates, prices, count);
+            Console.WriteLine($"Виручка за поточний тиждень: {weeklyRevenue:F2} грн.");
+
+            Console.WriteLine("\nЗавантаженість майстрів:");
+            for (int i = 0; i < count; i++)
+            {
+                bool alreadyShown = false;
+                for (int j = 0; j < i; j++)
+                {
+                    if (masters[j].Equals(masters[i], StringComparison.OrdinalIgnoreCase))
+                    {
+                        alreadyShown = true;
+                        break;
+                    }
+                }
+
+                if (!alreadyShown)
+                {
+                    double workload = CalculateMasterWorkload(masters, durations, count, masters[i]);
+                    Console.WriteLine($"{masters[i]}: {workload:F1} год.");
+                }
+            }
+        }
+
+        // Повертає суму цін записів поточного календарного тижня (з понеділка).
+        static double CalculateWeeklyRevenue(DateTime[] dates, double[] prices, int count)
+        {
+            DateTime today = DateTime.Today;
+            int daysFromMonday = ((int)today.DayOfWeek + 6) % 7;
+            DateTime weekStart = today.AddDays(-daysFromMonday);
+            DateTime weekEnd = weekStart.AddDays(7);
+            double total = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (dates[i] >= weekStart && dates[i] < weekEnd)
+                    total += prices[i];
+            }
+
+            return total;
+        }
+
+        // Повертає загальну тривалість записів конкретного майстра в годинах.
+        static double CalculateMasterWorkload(string[] masters, int[] durations,
+            int count, string masterName)
+        {
+            int totalMinutes = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (masters[i].Equals(masterName, StringComparison.OrdinalIgnoreCase))
+                    totalMinutes += durations[i];
+            }
+
+            return totalMinutes / 60.0;
         }
 
         // Робить паузу перед поверненням до меню.
