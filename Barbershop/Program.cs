@@ -103,11 +103,12 @@ namespace Barbershop
                         case "6": ShowPivotTable(serviceCodes, dates, prices, count); Pause(); break;
                         case "7": SaveAll(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count, nextId); Pause(); break;
                         case "8": LoadAll(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); if (currentUserIndex >= 0) currentRole = roles[currentUserIndex]; else { Console.WriteLine("Обліковий запис не знайдено. Завершуємо сеанс."); running = false; } Pause(); break;
-                        case "9": ShowSummary(ids, masters, dates, durations, prices, count); Pause(); break;
-                        case "10": ManageCategories(); Pause(); break;
-                        case "11": FillSampleRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); Pause(); break;
-                        case "12": ChangePassword(); Pause(); break;
-                        case "13": ShowCharacterCodes(); Pause(); break;
+                        case "9": CsvMenu(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); Pause(); break;
+                        case "10": ShowSummary(ids, masters, dates, durations, prices, count); Pause(); break;
+                        case "11": ManageCategories(); Pause(); break;
+                        case "12": FillSampleRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); Pause(); break;
+                        case "13": ChangePassword(); Pause(); break;
+                        case "14": ShowCharacterCodes(); Pause(); break;
                         case "0":
                             SaveBeforeExit(ids, clients, masters, serviceCodes, dates, durations,
                                 prices, completed, count, nextId);
@@ -127,6 +128,7 @@ namespace Barbershop
                         case "5": ChangePassword(); Pause(); break;
                         case "6": ShowCharacterCodes(); Pause(); break;
                         case "7": SaveAll(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count, nextId); Pause(); break;
+                        case "8": CsvMenu(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); Pause(); break;
                         case "0":
                             SaveBeforeExit(ids, clients, masters, serviceCodes, dates, durations,
                                 prices, completed, count, nextId);
@@ -621,11 +623,12 @@ namespace Barbershop
                 Console.WriteLine("6 — зведена таблиця");
                 Console.WriteLine("7 — зберегти всі дані у файли");
                 Console.WriteLine("8 — завантажити всі дані з файлів");
-                Console.WriteLine("9 — підсумкові показники");
-                Console.WriteLine("10 — довідник послуг");
-                Console.WriteLine("11 — заповнити прикладами");
-                Console.WriteLine("12 — змінити пароль");
-                Console.WriteLine("13 — дослід кодів символів і UTF-8");
+                Console.WriteLine("9 — експорт та імпорт CSV");
+                Console.WriteLine("10 — підсумкові показники");
+                Console.WriteLine("11 — довідник послуг");
+                Console.WriteLine("12 — заповнити прикладами");
+                Console.WriteLine("13 — змінити пароль");
+                Console.WriteLine("14 — дослід кодів символів і UTF-8");
             }
             else
             {
@@ -636,6 +639,7 @@ namespace Barbershop
                 Console.WriteLine("5 — змінити пароль");
                 Console.WriteLine("6 — дослід кодів символів і UTF-8");
                 Console.WriteLine("7 — зберегти дані");
+                Console.WriteLine("8 — експорт та імпорт CSV");
             }
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
@@ -751,6 +755,172 @@ namespace Barbershop
             {
                 Console.WriteLine("Не вдалося записати CSV-файл: " + ex.Message);
                 Console.WriteLine("Перевірте, чи не відкритий файл в Excel.");
+            }
+        }
+
+        // Меню обміну CSV: експорт доступний усім, імпорт — адміністратору.
+        static void CsvMenu(int[] ids, string[] clients, string[] masters,
+            int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
+            bool[] completed, ref int count, ref int nextId)
+        {
+            Console.WriteLine("\n=== ОБМІН CSV ===");
+            Console.WriteLine("1 — експортувати записи у CSV");
+            Console.WriteLine("2 — імпортувати записи з CSV");
+            Console.WriteLine("0 — назад");
+            int choice = ReadInt("Ваш вибір: ", 0, 2);
+            if (choice == 1)
+                ExportCsv(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count);
+            else if (choice == 2)
+                ImportCsv(ids, clients, masters, serviceCodes, dates, durations, prices, completed,
+                    ref count, ref nextId);
+        }
+
+        // Імпортує зовнішній CSV, пропускаючи пошкоджені рядки та звітуючи про причини.
+        static void ImportCsv(int[] ids, string[] clients, string[] masters,
+            int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
+            bool[] completed, ref int count, ref int nextId)
+        {
+            if (!EnsureAdminAccess("імпорт CSV")) return;
+
+            Console.WriteLine("1 — додати записи до наявних");
+            Console.WriteLine("2 — замінити всі наявні записи");
+            int mode = ReadInt("Оберіть режим імпорту: ", 1, 2);
+            string path = PathTo("records.csv");
+
+            try
+            {
+                string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+                int firstDataLine = 0;
+                if (lines.Length > 0)
+                {
+                    string[] firstFields;
+                    if (!ParseCsvLine(lines[0], out firstFields) ||
+                        !int.TryParse(firstFields[0], NumberStyles.Integer,
+                            CultureInfo.InvariantCulture, out int firstId))
+                        firstDataLine = 1; // Перший рядок — заголовок.
+                }
+
+                // Замінюємо сховище лише після успішного відкриття файлу.
+                if (mode == 2)
+                {
+                    count = 0;
+                    nextId = 1;
+                }
+
+                int read = 0;
+                int accepted = 0;
+                int rejected = 0;
+                int overflow = 0;
+                string[] problems = new string[lines.Length];
+
+                for (int lineIndex = firstDataLine; lineIndex < lines.Length; lineIndex++)
+                {
+                    string line = lines[lineIndex];
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    read++;
+                    int displayLine = lineIndex + 1;
+
+                    if (!ParseCsvLine(line, out string[] parts))
+                    {
+                        problems[rejected++] = $"рядок {displayLine}: неправильний формат CSV або кількість полів не дорівнює 8";
+                        continue;
+                    }
+
+                    if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0)
+                    {
+                        problems[rejected++] = $"рядок {displayLine}: номер «{parts[0]}» не є додатним цілим числом";
+                        continue;
+                    }
+                    if (!int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int serviceCode) || serviceCode <= 0)
+                    {
+                        problems[rejected++] = $"рядок {displayLine}: код послуги «{parts[3]}» некоректний";
+                        continue;
+                    }
+                    if (!DateTime.TryParseExact(parts[4], "dd.MM.yyyy HH:mm",
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
+                    {
+                        problems[rejected++] = $"рядок {displayLine}: дата й час «{parts[4]}» некоректні";
+                        continue;
+                    }
+                    if (!int.TryParse(parts[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out int duration) ||
+                        duration < 1 || duration > 480)
+                    {
+                        problems[rejected++] = $"рядок {displayLine}: тривалість «{parts[5]}» має бути від 1 до 480 хвилин";
+                        continue;
+                    }
+                    if (!double.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out double price) ||
+                        double.IsNaN(price) || double.IsInfinity(price) || price < 0 || price > 100000)
+                    {
+                        problems[rejected++] = $"рядок {displayLine}: вартість «{parts[6]}» некоректна";
+                        continue;
+                    }
+                    if (!bool.TryParse(parts[7], out bool isCompleted))
+                    {
+                        problems[rejected++] = $"рядок {displayLine}: статус «{parts[7]}» має бути True або False";
+                        continue;
+                    }
+                    if (string.IsNullOrWhiteSpace(parts[1]) || string.IsNullOrWhiteSpace(parts[2]))
+                    {
+                        problems[rejected++] = $"рядок {displayLine}: клієнт і майстер не можуть бути порожніми";
+                        continue;
+                    }
+
+                    bool duplicate = false;
+                    for (int j = 0; j < count; j++)
+                        if (ids[j] == id) { duplicate = true; break; }
+                    if (duplicate)
+                    {
+                        problems[rejected++] = $"рядок {displayLine}: номер запису {id} вже існує";
+                        continue;
+                    }
+
+                    if (count >= Capacity)
+                    {
+                        overflow++;
+                        continue;
+                    }
+
+                    ids[count] = id;
+                    clients[count] = parts[1];
+                    masters[count] = parts[2];
+                    serviceCodes[count] = serviceCode;
+                    dates[count] = date;
+                    durations[count] = duration;
+                    prices[count] = price;
+                    completed[count] = isCompleted;
+                    count++;
+                    accepted++;
+                    if (id >= nextId) nextId = id + 1;
+                }
+
+                rejected += overflow;
+                hasUnsavedChanges = hasUnsavedChanges || accepted > 0 || mode == 2;
+                Console.WriteLine("\n=== ЗВІТ ІМПОРТУ CSV ===");
+                Console.WriteLine("Прочитано рядків: " + read);
+                Console.WriteLine("Прийнято: " + accepted);
+                Console.WriteLine("Відкинуто: " + rejected);
+                for (int i = 0; i < problems.Length; i++)
+                    if (problems[i] != null) Console.WriteLine(problems[i]);
+                if (overflow > 0)
+                    Console.WriteLine($"Поза межами сховища: {overflow} рядків — досягнуто ліміту {Capacity} записів.");
+                Console.WriteLine("Усього записів у сховищі: " + count);
+            }
+            catch (FileNotFoundException)
+            {
+                Console.WriteLine("CSV-файл records.csv не знайдено.");
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine("Папку з CSV-файлом не знайдено.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Немає прав для читання CSV-файлу.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine("Не вдалося прочитати CSV-файл: " + ex.Message);
+                Console.WriteLine("Перевірте, чи файл не використовується іншою програмою.");
             }
         }
 
