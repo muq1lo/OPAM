@@ -877,6 +877,7 @@ namespace Barbershop
                     if (count >= Capacity)
                     {
                         overflow++;
+                        problems[rejected++] = $"рядок {displayLine}: сховище заповнене, запис не вміщується";
                         continue;
                     }
 
@@ -893,7 +894,6 @@ namespace Barbershop
                     if (id >= nextId) nextId = id + 1;
                 }
 
-                rejected += overflow;
                 hasUnsavedChanges = hasUnsavedChanges || accepted > 0 || mode == 2;
                 Console.WriteLine("\n=== ЗВІТ ІМПОРТУ CSV ===");
                 Console.WriteLine("Прочитано рядків: " + read);
