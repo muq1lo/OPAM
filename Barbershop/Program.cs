@@ -8,6 +8,19 @@ namespace Barbershop
     {
         const int Capacity = 100;
 
+        // Масиви третьої сутності — користувачі.
+        const int UserCapacity = 50;
+        static int[] userIds = new int[UserCapacity];
+        static string[] logins = new string[UserCapacity];
+        static int[] passwordHashes = new int[UserCapacity];
+        static string[] fullNames = new string[UserCapacity];
+        static string[] roles = new string[UserCapacity];
+        static bool[] userActive = new bool[UserCapacity];
+        static int userCount = 0;
+        static int nextUserId = 1;
+        static int currentUserIndex = -1;
+        static string currentRole = "";
+
         // Довідник послуг: код, назва та ознака активності.
         const int CatCapacity = 20;
         static int[] catIds = new int[CatCapacity];
@@ -91,6 +104,68 @@ namespace Barbershop
                         break;
                 }
             }
+        }
+
+
+        // Навчальний відбиток пароля. Це демонстрація принципу, не криптографічний захист.
+        static int PasswordHash(string password)
+        {
+            int hash = 7;
+            unchecked
+            {
+                for (int i = 0; i < password.Length; i++)
+                    hash = hash * 31 + (int)password[i];
+            }
+            return hash;
+        }
+
+        // Читає пароль без показу введених символів.
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            string password = "";
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true);
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    return password;
+                }
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (password.Length > 0)
+                    {
+                        password = password.Substring(0, password.Length - 1);
+                        Console.Write("\b \b");
+                    }
+                    continue;
+                }
+                if (!char.IsControl(key.KeyChar))
+                {
+                    password += key.KeyChar;
+                    Console.Write("*");
+                }
+            }
+        }
+
+        // Показує код Unicode та фактичну кількість байтів кожного символу в UTF-8.
+        static void ShowCharacterCodes()
+        {
+            Console.Write("Введіть рядок для дослідження: ");
+            string value = Console.ReadLine() ?? "";
+            int symbolCount = 0;
+            Console.WriteLine();
+            Console.WriteLine($"{"Символ",-12} {"Код Unicode",14} {"Байтів UTF-8",14}");
+            foreach (Rune rune in value.EnumerateRunes())
+            {
+                string symbol = rune.ToString();
+                int bytes = Encoding.UTF8.GetByteCount(symbol);
+                Console.WriteLine($"{symbol,-12} U+{rune.Value:X4} ({rune.Value,5}) {bytes,10}");
+                symbolCount++;
+            }
+            Console.WriteLine($"Символів: {symbolCount}; байтів UTF-8: {Encoding.UTF8.GetByteCount(value)}.");
+            Console.WriteLine($"Довжина string.Length (UTF-16): {value.Length}.");
         }
 
         // Виводить головне меню програми.
