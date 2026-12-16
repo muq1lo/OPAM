@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace Barbershop
@@ -20,6 +21,7 @@ namespace Barbershop
         static int nextUserId = 1;
         static int currentUserIndex = -1;
         static string currentRole = "";
+        static bool hasUnsavedChanges = false;
 
         // Довідник послуг: код, назва та ознака активності.
         const int CatCapacity = 20;
@@ -298,6 +300,291 @@ namespace Barbershop
             }
             Console.WriteLine($"Символів Unicode: {symbolCount}; байтів UTF-8: {Encoding.UTF8.GetByteCount(value)}.");
             Console.WriteLine($"Довжина string.Length (UTF-16): {value.Length}.");
+        }
+
+
+        // Формує шлях до файлу в робочій папці застосунку.
+        static string PathTo(string name)
+        {
+            return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        // Кодує текстове поле, щоб роздільник ; не пошкодив формат рядка.
+        static string EncodeField(string value)
+        {
+            return Convert.ToBase64String(Encoding.UTF8.GetBytes(value ?? ""));
+        }
+
+        static string DecodeField(string value)
+        {
+            return Encoding.UTF8.GetString(Convert.FromBase64String(value));
+        }
+
+        // Зберігає всі три сутності: спочатку довідник, потім записи й користувачів.
+        static void SaveAll(int[] ids, string[] clients, string[] masters,
+            int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
+            bool[] completed, int count, int nextId)
+        {
+            string recordsPath = PathTo("records.txt");
+            string categoriesPath = PathTo("categories.txt");
+            string usersPath = PathTo("users.txt");
+
+            try
+            {
+                string[] categoryLines = new string[catCount + 1];
+                categoryLines[0] = "META;" + catCount + ";" + nextCatId;
+                for (int i = 0; i < catCount; i++)
+                    categoryLines[i + 1] = string.Join(";", catIds[i],
+                        EncodeField(catNames[i]), catActive[i]);
+
+                string[] recordLines = new string[count + 1];
+                recordLines[0] = "META;" + count + ";" + nextId;
+                for (int i = 0; i < count; i++)
+                    recordLines[i + 1] = string.Join(";",
+                        ids[i], EncodeField(clients[i]), EncodeField(masters[i]),
+                        serviceCodes[i], dates[i].ToString("O", CultureInfo.InvariantCulture),
+                        durations[i], prices[i].ToString("R", CultureInfo.InvariantCulture),
+                        completed[i]);
+
+                string[] userLines = new string[userCount + 1];
+                userLines[0] = "META;" + userCount + ";" + nextUserId;
+                for (int i = 0; i < userCount; i++)
+                    userLines[i + 1] = string.Join(";",
+                        userIds[i], EncodeField(logins[i]), passwordHashes[i],
+                        EncodeField(fullNames[i]), EncodeField(roles[i]), userActive[i]);
+
+                File.WriteAllLines(categoriesPath, categoryLines, Encoding.UTF8);
+                File.WriteAllLines(recordsPath, recordLines, Encoding.UTF8);
+                File.WriteAllLines(usersPath, userLines, Encoding.UTF8);
+
+                hasUnsavedChanges = false;
+                Console.WriteLine("Усі три файли успішно збережено.");
+                Console.WriteLine("Записів: " + count + "; послуг: " + catCount +
+                    "; користувачів: " + userCount + ".");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine("Помилка запису файлів: " + ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Console.WriteLine("Немає дозволу на запис файлів: " + ex.Message);
+            }
+        }
+
+        // Завантажує довідник перед записами, а потім облікові записи.
+        static void LoadAll(int[] ids, string[] clients, string[] masters,
+            int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
+            bool[] completed, ref int count, ref int nextId)
+        {
+            if (!EnsureAdminAccess("завантаження даних")) return;
+            if (hasUnsavedChanges)
+            {
+                Console.Write("Є незбережені зміни. Завантажити файл і відкинути їх? (так/ні): ");
+                string answer = Console.ReadLine()?.Trim().ToLowerInvariant() ?? "";
+                if (answer != "так" && answer != "т" && answer != "yes" && answer != "y")
+                {
+                    Console.WriteLine("Завантаження скасовано.");
+                    return;
+                }
+            }
+
+            string categoriesPath = PathTo("categories.txt");
+            string recordsPath = PathTo("records.txt");
+            string usersPath = PathTo("users.txt");
+            Console.WriteLine("Файли даних:");
+            Console.WriteLine(categoriesPath);
+            Console.WriteLine(recordsPath);
+            Console.WriteLine(usersPath);
+
+            try
+            {
+                // 1. Довідник послуг.
+                catCount = 0;
+                nextCatId = 1;
+                if (File.Exists(categoriesPath))
+                {
+                    string[] lines = File.ReadAllLines(categoriesPath, Encoding.UTF8);
+                    if (lines.Length > 0)
+                    {
+                        string[] meta = lines[0].Split(';');
+                        if (meta.Length == 3 && meta[0] == "META")
+                            int.TryParse(meta[2], out nextCatId);
+                        if (nextCatId < 1) nextCatId = 1;
+                        for (int i = 1; i < lines.Length && catCount < CatCapacity; i++)
+                        {
+                            if (string.IsNullOrWhiteSpace(lines[i])) continue;
+                            string[] parts = lines[i].Split(';');
+                            if (parts.Length != 3 ||
+                                !int.TryParse(parts[0], out int id) ||
+                                !bool.TryParse(parts[2], out bool active)) continue;
+                            try
+                            {
+                                string name = DecodeField(parts[1]);
+                                if (name.Length == 0 || CategoryNameExists(name)) continue;
+                                catIds[catCount] = id;
+                                catNames[catCount] = name;
+                                catActive[catCount] = active;
+                                catCount++;
+                                if (id >= nextCatId) nextCatId = id + 1;
+                            }
+                            catch (FormatException) { }
+                        }
+                    }
+                    Console.WriteLine("Завантажено послуг: " + catCount + ".");
+                }
+                else Console.WriteLine("Файл довідника не знайдено — буде створено початковий довідник.");
+
+                // 2. Записи завантажуються після довідника, щоб коди послуг були відомі.
+                count = 0;
+                nextId = 1;
+                if (File.Exists(recordsPath))
+                {
+                    string[] lines = File.ReadAllLines(recordsPath, Encoding.UTF8);
+                    if (lines.Length > 0)
+                    {
+                        string[] meta = lines[0].Split(';');
+                        if (meta.Length == 3 && meta[0] == "META")
+                            int.TryParse(meta[2], out nextId);
+                        if (nextId < 1) nextId = 1;
+                        for (int i = 1; i < lines.Length && count < Capacity; i++)
+                        {
+                            if (string.IsNullOrWhiteSpace(lines[i])) continue;
+                            string[] parts = lines[i].Split(';');
+                            if (parts.Length != 8 ||
+                                !int.TryParse(parts[0], out int id) ||
+                                !int.TryParse(parts[3], out int serviceCode) ||
+                                !DateTime.TryParseExact(parts[4], "O", CultureInfo.InvariantCulture,
+                                    DateTimeStyles.RoundtripKind, out DateTime date) ||
+                                !int.TryParse(parts[5], out int duration) ||
+                                !double.TryParse(parts[6], NumberStyles.Float,
+                                    CultureInfo.InvariantCulture, out double price) ||
+                                !bool.TryParse(parts[7], out bool isCompleted) ||
+                                duration < 1 || duration > 480 || price < 0) continue;
+                            try
+                            {
+                                string client = DecodeField(parts[1]);
+                                string master = DecodeField(parts[2]);
+                                ids[count] = id;
+                                clients[count] = client;
+                                masters[count] = master;
+                                serviceCodes[count] = serviceCode;
+                                dates[count] = date;
+                                durations[count] = duration;
+                                prices[count] = price;
+                                completed[count] = isCompleted;
+                                count++;
+                                if (id >= nextId) nextId = id + 1;
+                            }
+                            catch (FormatException) { }
+                        }
+                    }
+                    Console.WriteLine("Завантажено записів: " + count + ".");
+                }
+                else Console.WriteLine("Файл записів не знайдено — сховище записів порожнє.");
+
+                // 3. Користувачі та відбитки паролів.
+                userCount = 0;
+                nextUserId = 1;
+                if (File.Exists(usersPath))
+                {
+                    string[] lines = File.ReadAllLines(usersPath, Encoding.UTF8);
+                    if (lines.Length > 0)
+                    {
+                        string[] meta = lines[0].Split(';');
+                        if (meta.Length == 3 && meta[0] == "META")
+                            int.TryParse(meta[2], out nextUserId);
+                        if (nextUserId < 1) nextUserId = 1;
+                        for (int i = 1; i < lines.Length && userCount < UserCapacity; i++)
+                        {
+                            if (string.IsNullOrWhiteSpace(lines[i])) continue;
+                            string[] parts = lines[i].Split(';');
+                            if (parts.Length != 6 ||
+                                !int.TryParse(parts[0], out int id) ||
+                                !int.TryParse(parts[2], out int hash) ||
+                                !bool.TryParse(parts[5], out bool active)) continue;
+                            try
+                            {
+                                string login = DecodeField(parts[1]);
+                                string fullName = DecodeField(parts[3]);
+                                string role = DecodeField(parts[4]);
+                                if (login.Length == 0 || (role != "користувач" && role != "адміністратор")) continue;
+                                bool duplicate = false;
+                                for (int j = 0; j < userCount; j++)
+                                    if (logins[j].Equals(login, StringComparison.OrdinalIgnoreCase))
+                                    { duplicate = true; break; }
+                                if (duplicate) continue;
+                                userIds[userCount] = id;
+                                logins[userCount] = login;
+                                passwordHashes[userCount] = hash;
+                                fullNames[userCount] = fullName;
+                                roles[userCount] = role;
+                                userActive[userCount] = active;
+                                userCount++;
+                                if (id >= nextUserId) nextUserId = id + 1;
+                            }
+                            catch (FormatException) { }
+                        }
+                    }
+                    Console.WriteLine("Завантажено користувачів: " + userCount + ".");
+                }
+                else Console.WriteLine("Файл користувачів не знайдено — буде створено адміністратора.");
+
+                if (catCount == 0)
+                {
+                    EnsureDefaultCategories();
+                    hasUnsavedChanges = true;
+                }
+                if (userCount == 0)
+                {
+                    EnsureFirstAdministrator();
+                    hasUnsavedChanges = true;
+                }
+
+                // Після завантаження визначаємо індекс поточного користувача за логіном.
+                if (currentUserIndex >= 0)
+                {
+                    string activeLogin = logins[currentUserIndex];
+                    currentUserIndex = -1;
+                    for (int i = 0; i < userCount; i++)
+                        if (logins[i].Equals(activeLogin, StringComparison.OrdinalIgnoreCase) && userActive[i])
+                        { currentUserIndex = i; break; }
+                    if (currentUserIndex >= 0) currentRole = roles[currentUserIndex];
+                }
+                hasUnsavedChanges = false;
+                Console.WriteLine("Завантаження завершено.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine("Помилка читання файлів: " + ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Console.WriteLine("Немає дозволу на читання файлів: " + ex.Message);
+            }
+        }
+
+        // Перевіряє, чи назва вже є у довіднику.
+        static bool CategoryNameExists(string name)
+        {
+            for (int i = 0; i < catCount; i++)
+                if (catNames[i].Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        // Запитує збереження перед виходом, якщо дані змінювалися.
+        static void SaveBeforeExit(int[] ids, string[] clients, string[] masters,
+            int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
+            bool[] completed, int count, int nextId)
+        {
+            if (!hasUnsavedChanges) return;
+            Console.Write("Є незбережені зміни. Зберегти перед виходом? (так/ні): ");
+            string answer = Console.ReadLine()?.Trim().ToLowerInvariant() ?? "";
+            if (answer == "так" || answer == "т" || answer == "yes" || answer == "y")
+                SaveAll(ids, clients, masters, serviceCodes, dates, durations, prices,
+                    completed, count, nextId);
+            else
+                Console.WriteLine("Зміни залишилися незбереженими.");
         }
 
         // Будує меню відповідно до ролі авторизованого користувача.
