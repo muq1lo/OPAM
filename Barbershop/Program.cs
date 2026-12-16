@@ -482,7 +482,9 @@ namespace Barbershop
                                 !double.TryParse(parts[6], NumberStyles.Float,
                                     CultureInfo.InvariantCulture, out double price) ||
                                 !bool.TryParse(parts[7], out bool isCompleted) ||
-                                duration < 1 || duration > 480 || price < 0) continue;
+                                duration < 1 || duration > 480 ||
+                                double.IsNaN(price) || double.IsInfinity(price) ||
+                                price < 0 || price > 100000) continue;
                             try
                             {
                                 string client = DecodeField(parts[1]);
