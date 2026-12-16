@@ -127,7 +127,7 @@ namespace Barbershop
             for (int i = 0; i < count; i++)
             {
                 string mark = completed[i] ? "так" : "ні";
-                Console.WriteLine($"{ids[i],4} {clients[i],-18} {masters[i],-16} {CategoryName(serviceCodes[i]),-22} {dates[i],-19:dd.MM.yyyy HH:mm} {durations[i],5} {prices[i],9:F2} {mark,10}");
+                Console.WriteLine($"{ids[i],4} {Fit(clients[i],18)} {Fit(masters[i],16)} {Fit(CategoryName(serviceCodes[i]),22)} {dates[i],-19:dd.MM.yyyy HH:mm} {durations[i],5} {prices[i],9:F2} {mark,10}");
             }
 
             Console.WriteLine($"\nУсього записів: {count}.");
@@ -244,7 +244,7 @@ namespace Barbershop
         static void PrintRecord(int[] ids, string[] clients, string[] masters, int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices, bool[] completed, int index)
         {
             string status = completed[index] ? "так" : "ні";
-            Console.WriteLine($"{ids[index]} | {clients[index]} | {masters[index]} | послуга {CategoryName(serviceCodes[index])} | {dates[index]:dd.MM.yyyy HH:mm} | {durations[index]} хв. | {prices[index]:F2} грн | виконано: {status}");
+            Console.WriteLine($"{ids[index],4} | {Fit(clients[index],18)} | {Fit(masters[index],16)} | {Fit(CategoryName(serviceCodes[index]),22)} | {dates[index]:dd.MM.yyyy HH:mm} | {durations[index]} хв. | {prices[index]:F2} грн | виконано: {status}");
         }
 
         // Повертає індекс запису за унікальним номером або -1, якщо його немає.
@@ -402,6 +402,15 @@ namespace Barbershop
             while (result.Contains("  "))
                 result = result.Replace("  ", " ");
             return result;
+        }
+
+        // Вирівнює короткий текст і обрізає довгий, залишаючи три крапки.
+        static string Fit(string value, int width)
+        {
+            if (width <= 0) return "";
+            if (value.Length <= width) return value.PadRight(width);
+            if (width <= 3) return value.Substring(0, width);
+            return value.Substring(0, width - 3) + "...";
         }
 
         // Перевіряє, що рядок містить щонайменше дві літери й лише дозволені символи.
@@ -673,7 +682,7 @@ namespace Barbershop
             if (catCount == 0) { Console.WriteLine("Довідник порожній."); return; }
             Console.WriteLine("Код | Назва послуги | Статус");
             for (int i = 0; i < catCount; i++)
-                Console.WriteLine($"{catIds[i],3} | {catNames[i],-24} | {(catActive[i] ? "активна" : "вимкнена")}");
+                Console.WriteLine($"{catIds[i],3} | {Fit(catNames[i],24)} | {(catActive[i] ? "активна" : "вимкнена")}");
         }
 
         static void AddCategory()
