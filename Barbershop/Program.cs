@@ -53,6 +53,15 @@ namespace Barbershop
                         Console.WriteLine($"Середнє значення: {average:F2}");
                         Pause();
                         break;
+                    case "7":
+                        FindMaximum(values, count, out double maximum, out int maximumIndex);
+                        if (count == 0)
+                            Console.WriteLine("Масив порожній — максимум не визначено.");
+                        else
+                            Console.WriteLine($"Найбільше значення: {maximum:F2}, номер: {maximumIndex + 1}");
+                        Pause();
+                        break;
+                    case "8": DemonstratePassing(); Pause(); break;
                     case "0": running = false; ShowGoodbye(); break;
                     default: ShowInvalidChoice(); Pause(); break;
                 }
@@ -69,6 +78,8 @@ namespace Barbershop
             Console.WriteLine("4 — додати значення до масиву");
             Console.WriteLine("5 — видалити значення за номером");
             Console.WriteLine("6 — показати статистику");
+            Console.WriteLine("7 — знайти найбільше значення та його номер");
+            Console.WriteLine("8 — демонстрація передавання за значенням і масивом");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -331,6 +342,57 @@ namespace Barbershop
                 sum += values[i];
 
             average = count > 0 ? sum / count : 0;
+        }
+
+
+        // Знаходить найбільший елемент і його індекс; порожній масив обробляється окремо.
+        static void FindMaximum(double[] values, int count, out double maximum, out int index)
+        {
+            maximum = 0;
+            index = -1;
+
+            if (count == 0)
+                return;
+
+            maximum = values[0];
+            index = 0;
+
+            for (int i = 1; i < count; i++)
+            {
+                if (values[i] > maximum)
+                {
+                    maximum = values[i];
+                    index = i;
+                }
+            }
+        }
+
+        // Демонструє: int без ref не змінює оригінал, елемент масиву змінюється.
+        static void DemonstratePassing()
+        {
+            int number = 10;
+            double[] sample = { 5, 10, 15 };
+
+            Console.WriteLine($"До IncreaseValue: number = {number}");
+            IncreaseValue(number);
+            Console.WriteLine($"Після IncreaseValue: number = {number}");
+
+            Console.WriteLine($"До ChangeFirst: sample[0] = {sample[0]}");
+            ChangeFirst(sample);
+            Console.WriteLine($"Після ChangeFirst: sample[0] = {sample[0]}");
+        }
+
+        // Змінює лише копію значення int.
+        static void IncreaseValue(int value)
+        {
+            value += 100;
+        }
+
+        // Масив передається як посилання на той самий об'єкт, тому змінюється його елемент.
+        static void ChangeFirst(double[] values)
+        {
+            if (values.Length > 0)
+                values[0] += 100;
         }
 
     }
