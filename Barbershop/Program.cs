@@ -131,7 +131,124 @@ namespace Barbershop
                 Console.WriteLine("Сховище заповнене.");
         }
 
-        // Підсумкові показники будуть обчислюватися окремими методами.
+        // Збирає всі поля, перевіряє їх і записує повний запис у паралельні масиви.
+        static void AddRecord(int[] ids, string[] clients, string[] masters,
+            int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
+            bool[] completed, ref int count, ref int nextId)
+        {
+            if (count >= Capacity)
+            {
+                Console.WriteLine("Сховище заповнене. Неможливо додати новий запис.");
+                return;
+            }
+
+            string client = ReadText("Клієнт: ");
+            string master = ReadText("Майстер: ");
+            int serviceCode = ReadInt("Код послуги (1–100): ", 1, 100);
+            DateTime date = ReadDate("Дата й час (дд.мм.рррр ГГ:хх): ");
+            int duration = ReadInt("Тривалість у хвилинах (1–480): ", 1, 480);
+            double price = ReadDouble("Ціна (0–100000 грн): ", 0, 100000);
+            bool isCompleted = ReadBool("Запис виконано? (так/ні): ");
+
+            // Записуємо всі поля тільки після успішного введення.
+            ids[count] = nextId;
+            clients[count] = client;
+            masters[count] = master;
+            serviceCodes[count] = serviceCode;
+            dates[count] = date;
+            durations[count] = duration;
+            prices[count] = price;
+            completed[count] = isCompleted;
+
+            count++;
+            nextId++;
+            Console.WriteLine($"Запис успішно додано. Його номер: {ids[count - 1]}.");
+        }
+
+        // Читає непорожній рядок.
+        static string ReadText(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string? value = Console.ReadLine();
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value.Trim();
+
+                Console.WriteLine("Помилка: поле не може бути порожнім.");
+            }
+        }
+
+        // Читає ціле число в заданому діапазоні.
+        static int ReadInt(string prompt, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                if (int.TryParse(Console.ReadLine(), out int value) &&
+                    value >= min && value <= max)
+                    return value;
+
+                Console.WriteLine($"Введіть ціле число від {min} до {max}.");
+            }
+        }
+
+        // Читає дійсне число в заданому діапазоні.
+        static double ReadDouble(string prompt, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string? input = Console.ReadLine();
+                if (double.TryParse(input, NumberStyles.Float,
+                    CultureInfo.CurrentCulture, out double value) &&
+                    value >= min && value <= max)
+                    return value;
+
+                // Додатково приймаємо крапку як десятковий роздільник.
+                if (double.TryParse(input, NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out value) &&
+                    value >= min && value <= max)
+                    return value;
+
+                Console.WriteLine($"Введіть число від {min} до {max}.");
+            }
+        }
+
+        // Читає дату й час у форматі дд.мм.рррр ГГ:хх.
+        static DateTime ReadDate(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string? input = Console.ReadLine();
+                if (DateTime.TryParseExact(input, "dd.MM.yyyy HH:mm",
+                    CultureInfo.GetCultureInfo("uk-UA"),
+                    DateTimeStyles.None, out DateTime value))
+                    return value;
+
+                Console.WriteLine("Формат дати: 25.12.2026 14:30.");
+            }
+        }
+
+        // Перетворює відповідь так/ні на значення bool.
+        static bool ReadBool(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string? answer = Console.ReadLine()?.Trim().ToLower();
+
+                if (answer == "так" || answer == "т" || answer == "yes" || answer == "y")
+                    return true;
+                if (answer == "ні" || answer == "н" || answer == "no" || answer == "n")
+                    return false;
+
+                Console.WriteLine("Введіть «так» або «ні».");
+            }
+        }
+
+        // Підсумкові показники буде розраховано окремими методами.
         static void ShowSummary(int[] ids, string[] masters, DateTime[] dates,
             int[] durations, double[] prices, int count)
         {
