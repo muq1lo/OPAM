@@ -31,6 +31,28 @@ namespace Barbershop
                         ShowValues(values, count);
                         Pause();
                         break;
+                    case "5":
+                        if (count == 0)
+                        {
+                            Console.WriteLine("Масив порожній.");
+                        }
+                        else
+                        {
+                            Console.Write($"Введіть номер елемента для видалення (1–{count}): ");
+                            if (int.TryParse(Console.ReadLine(), out int indexToRemove))
+                                RemoveAt(values, ref count, indexToRemove - 1);
+                            else
+                                Console.WriteLine("Помилка: введіть цілий номер.");
+                        }
+                        ShowValues(values, count);
+                        Pause();
+                        break;
+                    case "6":
+                        Statistics(values, count, out double sum, out double average);
+                        Console.WriteLine($"Сума: {sum:F2}");
+                        Console.WriteLine($"Середнє значення: {average:F2}");
+                        Pause();
+                        break;
                     case "0": running = false; ShowGoodbye(); break;
                     default: ShowInvalidChoice(); Pause(); break;
                 }
@@ -45,6 +67,8 @@ namespace Barbershop
             Console.WriteLine("2 — таблиця вартості послуги");
             Console.WriteLine("3 — завантаженість майстрів за тиждень");
             Console.WriteLine("4 — додати значення до масиву");
+            Console.WriteLine("5 — видалити значення за номером");
+            Console.WriteLine("6 — показати статистику");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -279,6 +303,34 @@ namespace Barbershop
             for (int i = 0; i < count; i++)
                 Console.WriteLine($"{i + 1,-12}{values[i]:F2}");
             Console.WriteLine($"Кількість елементів: {count}");
+        }
+
+
+        // Видаляє елемент за індексом, зсуваючи наступні елементи вліво.
+        static void RemoveAt(double[] values, ref int count, int index)
+        {
+            if (index < 0 || index >= count)
+            {
+                Console.WriteLine("Помилка: такого номера елемента немає.");
+                return;
+            }
+
+            for (int i = index; i < count - 1; i++)
+                values[i] = values[i + 1];
+
+            count--;
+            values[count] = 0;
+            Console.WriteLine("Елемент видалено.");
+        }
+
+        // Повертає суму та середнє значення через два out-параметри.
+        static void Statistics(double[] values, int count, out double sum, out double average)
+        {
+            sum = 0;
+            for (int i = 0; i < count; i++)
+                sum += values[i];
+
+            average = count > 0 ? sum / count : 0;
         }
 
     }
