@@ -33,8 +33,9 @@ namespace Barbershop
         {
             Console.OutputEncoding = Encoding.UTF8;
             EnsureDefaultCategories();
+            EnsureFirstAdministrator();
 
-            // Паралельні масиви: однаковий індекс у кожному масиві — один запис.
+            // Паралельні масиви записів барбершопу.
             int[] ids = new int[Capacity];
             string[] clients = new string[Capacity];
             string[] masters = new string[Capacity];
@@ -43,144 +44,227 @@ namespace Barbershop
             int[] durations = new int[Capacity];
             double[] prices = new double[Capacity];
             bool[] completed = new bool[Capacity];
-
             int count = 0;
             int nextId = 1;
-            bool running = true;
 
+            // Поки користувач не увійшов, жодна дія основного меню недоступна.
+            while (currentUserIndex < 0)
+            {
+                Console.WriteLine("\n=== АВТОРИЗАЦІЯ БАРБЕРШОПУ ===");
+                Console.WriteLine("1 — увійти");
+                Console.WriteLine("2 — зареєструватися");
+                Console.WriteLine("0 — вихід");
+                Console.Write("Ваш вибір: ");
+                string choice = Console.ReadLine() ?? "";
+                if (choice == "1")
+                {
+                    currentUserIndex = Login();
+                }
+                else if (choice == "2")
+                {
+                    if (Register())
+                        currentUserIndex = userCount - 1;
+                }
+                else if (choice == "0")
+                {
+                    Console.WriteLine("До побачення!");
+                    return;
+                }
+                else
+                {
+                    Console.WriteLine("Оберіть 1, 2 або 0.");
+                }
+            }
+
+            currentRole = roles[currentUserIndex];
+            Console.WriteLine($"Вітаємо, {fullNames[currentUserIndex]}! Роль: {currentRole}.");
+
+            bool running = true;
             while (running)
             {
-                ShowMenu();
-                string? choice = Console.ReadLine();
+                bool isAdmin = currentRole == "адміністратор";
+                ShowMenu(isAdmin);
+                string choice = Console.ReadLine() ?? "";
 
-                switch (choice)
+                if (isAdmin)
                 {
-                    case "1":
-                        ShowAllRecords(ids, clients, masters, serviceCodes, dates,
-                            durations, prices, completed, count);
-                        Pause();
-                        break;
-                    case "2":
-                        AddRecord(ids, clients, masters, serviceCodes, dates,
-                            durations, prices, completed, ref count, ref nextId);
-                        Pause();
-                        break;
-                    case "3":
-                        SearchRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count);
-                        Pause();
-                        break;
-                    case "4":
-                        EditRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count);
-                        Pause();
-                        break;
-                    case "5":
-                        DeleteRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count);
-                        Pause();
-                        break;
-                    case "6":
-                        ShowPivotTable(serviceCodes, dates, prices, count);
-                        Pause();
-                        break;
-                    case "7":
-                        ShowSummary(ids, masters, dates, durations, prices, count);
-                        Pause();
-                        break;
-                    case "8":
-                        ManageCategories();
-                        Pause();
-                        break;
-                    case "9":
-                        FillSampleRecords(ids, clients, masters, serviceCodes, dates,
-                            durations, prices, completed, ref count, ref nextId);
-                        Pause();
-                        break;
-                    case "0":
-                        running = false;
-                        Console.WriteLine("До побачення!");
-                        break;
-                    default:
-                        Console.WriteLine("Помилка: такого пункту меню немає.");
-                        Pause();
-                        break;
+                    switch (choice)
+                    {
+                        case "1": ShowAllRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count); Pause(); break;
+                        case "2": AddRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); Pause(); break;
+                        case "3": SearchRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count); Pause(); break;
+                        case "4": EditRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count); Pause(); break;
+                        case "5": DeleteRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count); Pause(); break;
+                        case "6": ShowPivotTable(serviceCodes, dates, prices, count); Pause(); break;
+                        case "7": ShowSummary(ids, masters, dates, durations, prices, count); Pause(); break;
+                        case "8": ManageCategories(); Pause(); break;
+                        case "9": FillSampleRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); Pause(); break;
+                        case "10": ChangePassword(); Pause(); break;
+                        case "11": ShowCharacterCodes(); Pause(); break;
+                        case "0": running = false; break;
+                        default: Console.WriteLine("Помилка: такого пункту меню немає."); Pause(); break;
+                    }
+                }
+                else
+                {
+                    switch (choice)
+                    {
+                        case "1": ShowAllRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count); Pause(); break;
+                        case "2": SearchRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count); Pause(); break;
+                        case "3": ShowPivotTable(serviceCodes, dates, prices, count); Pause(); break;
+                        case "4": ShowSummary(ids, masters, dates, durations, prices, count); Pause(); break;
+                        case "5": ChangePassword(); Pause(); break;
+                        case "6": ShowCharacterCodes(); Pause(); break;
+                        case "0": running = false; break;
+                        default: Console.WriteLine("Помилка: такого пункту меню немає."); Pause(); break;
+                    }
                 }
             }
+            Console.WriteLine("До побачення!");
         }
 
-
-        // Навчальний відбиток пароля. Це демонстрація принципу, не криптографічний захист.
-        static int PasswordHash(string password)
+        // Створює початкового адміністратора, якщо сховище користувачів порожнє.
+        static void EnsureFirstAdministrator()
         {
-            int hash = 7;
-            unchecked
+            if (userCount != 0) return;
+            userIds[0] = nextUserId++;
+            logins[0] = "admin";
+            passwordHashes[0] = PasswordHash("Admin1234");
+            fullNames[0] = "Головний адміністратор";
+            roles[0] = "адміністратор";
+            userActive[0] = true;
+            userCount = 1;
+            Console.WriteLine("Створено початкового адміністратора: логін admin, пароль Admin1234.");
+            Console.WriteLine("Після входу рекомендується змінити початковий пароль.");
+        }
+
+        // Реєструє користувача; роль завжди призначається програмою.
+        static bool Register()
+        {
+            if (userCount >= UserCapacity)
             {
-                for (int i = 0; i < password.Length; i++)
-                    hash = hash * 31 + (int)password[i];
+                Console.WriteLine("Більше користувачів додати не можна.");
+                return false;
             }
-            return hash;
-        }
 
-        // Читає пароль без показу введених символів.
-        static string ReadPassword(string prompt)
-        {
-            Console.Write(prompt);
-            string password = "";
+            string login;
             while (true)
             {
-                ConsoleKeyInfo key = Console.ReadKey(true);
-                if (key.Key == ConsoleKey.Enter)
+                login = ReadText("Логін (3–20 символів): ");
+                if (login.Length < 3 || login.Length > 20)
                 {
-                    Console.WriteLine();
-                    return password;
-                }
-                if (key.Key == ConsoleKey.Backspace)
-                {
-                    if (password.Length > 0)
-                    {
-                        password = password.Substring(0, password.Length - 1);
-                        Console.Write("\b \b");
-                    }
+                    Console.WriteLine("Логін має містити від 3 до 20 символів.");
                     continue;
                 }
-                if (!char.IsControl(key.KeyChar))
-                {
-                    password += key.KeyChar;
-                    Console.Write("*");
-                }
+                bool exists = false;
+                for (int i = 0; i < userCount; i++)
+                    if (logins[i].Equals(login, StringComparison.OrdinalIgnoreCase))
+                    { exists = true; break; }
+                if (!exists) break;
+                Console.WriteLine("Такий логін уже зайнятий.");
             }
-        }
 
-        // Показує код Unicode та фактичну кількість байтів кожного символу в UTF-8.
-        static void ShowCharacterCodes()
-        {
-            Console.Write("Введіть рядок для дослідження: ");
-            string value = Console.ReadLine() ?? "";
-            int symbolCount = 0;
-            Console.WriteLine();
-            Console.WriteLine($"{"Символ",-12} {"Код Unicode",14} {"Байтів UTF-8",14}");
-            foreach (Rune rune in value.EnumerateRunes())
+            string password = ReadPassword("Пароль (не менше 4 символів): ");
+            while (password.Length < 4)
             {
-                string symbol = rune.ToString();
-                int bytes = Encoding.UTF8.GetByteCount(symbol);
-                Console.WriteLine($"{symbol,-12} U+{rune.Value:X4} ({rune.Value,5}) {bytes,10}");
-                symbolCount++;
+                Console.WriteLine("Пароль закороткий.");
+                password = ReadPassword("Введіть пароль ще раз (не менше 4 символів): ");
             }
-            Console.WriteLine($"Символів: {symbolCount}; байтів UTF-8: {Encoding.UTF8.GetByteCount(value)}.");
-            Console.WriteLine($"Довжина string.Length (UTF-16): {value.Length}.");
+
+            string name = ReadName("Прізвище та ім'я: ", 40);
+            userIds[userCount] = nextUserId++;
+            logins[userCount] = login;
+            passwordHashes[userCount] = PasswordHash(password);
+            fullNames[userCount] = name;
+            roles[userCount] = "користувач";
+            userActive[userCount] = true;
+            userCount++;
+            Console.WriteLine($"Користувача {login} створено. Призначено роль «користувач».");
+            return true;
         }
 
-        // Виводить головне меню програми.
-        static void ShowMenu()
+        // Перевіряє логін, відбиток пароля та активність облікового запису.
+        static int Login()
         {
-            Console.WriteLine("=== БАРБЕРШОП ===");
-            Console.WriteLine("1 — показати всі записи");
-            Console.WriteLine("2 — додати запис");
-            Console.WriteLine("3 — пошук записів");
-            Console.WriteLine("4 — змінити запис");
-            Console.WriteLine("5 — видалити запис");
-            Console.WriteLine("6 — зведена таблиця за послугами та місяцями");
-            Console.WriteLine("7 — підсумкові показники");
-            Console.WriteLine("8 — довідник послуг");
-            Console.WriteLine("9 — заповнити прикладами");
+            string login = ReadText("Логін: ");
+            string password = ReadPassword("Пароль: ");
+            int hash = PasswordHash(password);
+            for (int i = 0; i < userCount; i++)
+            {
+                if (logins[i].Equals(login, StringComparison.OrdinalIgnoreCase)
+                    && passwordHashes[i] == hash && userActive[i])
+                    return i;
+            }
+            Console.WriteLine("Неправильний логін або пароль.");
+            return -1;
+        }
+
+        // Змінює пароль лише після перевірки поточного та двох однакових нових паролів.
+        static void ChangePassword()
+        {
+            if (currentUserIndex < 0 || currentUserIndex >= userCount)
+            {
+                Console.WriteLine("Спочатку потрібно увійти.");
+                return;
+            }
+            string current = ReadPassword("Поточний пароль: ");
+            if (PasswordHash(current) != passwordHashes[currentUserIndex])
+            {
+                Console.WriteLine("Поточний пароль неправильний.");
+                return;
+            }
+            string first = ReadPassword("Новий пароль: ");
+            if (first.Length < 4)
+            {
+                Console.WriteLine("Новий пароль має містити щонайменше 4 символи.");
+                return;
+            }
+            string second = ReadPassword("Повторіть новий пароль: ");
+            if (first != second)
+            {
+                Console.WriteLine("Нові паролі не збігаються.");
+                return;
+            }
+            passwordHashes[currentUserIndex] = PasswordHash(first);
+            Console.WriteLine("Пароль успішно змінено.");
+        }
+
+        // Перевіряє роль безпосередньо в методі, який виконує адміністративну дію.
+        static bool EnsureAdminAccess(string action)
+        {
+            if (currentRole == "адміністратор") return true;
+            Console.WriteLine($"Доступ заборонено: дія «{action}» доступна лише адміністратору.");
+            return false;
+        }
+
+        // Будує меню відповідно до ролі авторизованого користувача.
+        static void ShowMenu(bool isAdmin)
+        {
+            Console.WriteLine("\n=== БАРБЕРШОП ===");
+            Console.WriteLine($"Користувач: {fullNames[currentUserIndex]} | Роль: {currentRole}");
+            if (isAdmin)
+            {
+                Console.WriteLine("1 — перегляд записів");
+                Console.WriteLine("2 — додати запис");
+                Console.WriteLine("3 — пошук записів");
+                Console.WriteLine("4 — змінити запис");
+                Console.WriteLine("5 — видалити запис");
+                Console.WriteLine("6 — зведена таблиця");
+                Console.WriteLine("7 — підсумкові показники");
+                Console.WriteLine("8 — довідник послуг");
+                Console.WriteLine("9 — заповнити прикладами");
+                Console.WriteLine("10 — змінити пароль");
+                Console.WriteLine("11 — дослід кодів символів і UTF-8");
+            }
+            else
+            {
+                Console.WriteLine("1 — перегляд записів");
+                Console.WriteLine("2 — пошук записів");
+                Console.WriteLine("3 — зведена таблиця");
+                Console.WriteLine("4 — підсумкові показники");
+                Console.WriteLine("5 — змінити пароль");
+                Console.WriteLine("6 — дослід кодів символів і UTF-8");
+            }
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
