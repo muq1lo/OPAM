@@ -271,9 +271,9 @@ namespace Barbershop
                 text = Console.ReadLine();
                 if (string.IsNullOrWhiteSpace(text)) break;
                 string normalized = Normalize(text);
-                if (LooksLikeName(normalized) && normalized.Length <= 40)
+                if (LooksLikeName(normalized) && normalized.Length <= 100)
                 { clients[index] = normalized; break; }
-                Console.WriteLine("Некоректне ім’я: потрібні щонайменше дві літери, без цифр; максимум 40 символів.");
+                Console.WriteLine("Некоректне ім’я: потрібні щонайменше дві літери, без цифр; максимум 100 символів.");
             }
 
             while (true)
@@ -282,9 +282,9 @@ namespace Barbershop
                 text = Console.ReadLine();
                 if (string.IsNullOrWhiteSpace(text)) break;
                 string normalized = Normalize(text);
-                if (LooksLikeName(normalized) && normalized.Length <= 30)
+                if (LooksLikeName(normalized) && normalized.Length <= 100)
                 { masters[index] = normalized; break; }
-                Console.WriteLine("Некоректне ім’я: потрібні щонайменше дві літери, без цифр; максимум 30 символів.");
+                Console.WriteLine("Некоректне ім’я: потрібні щонайменше дві літери, без цифр; максимум 100 символів.");
             }
 
             Console.Write($"Послуга [{CategoryName(serviceCodes[index])}] (1 — змінити, Enter — без змін): ");
@@ -370,8 +370,8 @@ namespace Barbershop
                 return;
             }
 
-            string client = ReadName("Клієнт (ім’я та прізвище): ", 40);
-            string master = ReadName("Майстер: ", 30);
+            string client = ReadName("Клієнт (ім’я та прізвище): ", 100);
+            string master = ReadName("Майстер: ", 100);
             int serviceCode = SelectActiveCategory();
             if (serviceCode < 0) return;
             DateTime date = ReadDate("Дата й час (дд.мм.рррр ГГ:хх): ");
@@ -688,7 +688,7 @@ namespace Barbershop
         static void AddCategory()
         {
             if (catCount >= CatCapacity) { Console.WriteLine("Довідник заповнений."); return; }
-            string name = ReadName("Назва нової послуги: ", 40);
+            string name = ReadName("Назва нової послуги: ", 100);
             for (int i = 0; i < catCount; i++)
                 if (catNames[i].Equals(name, StringComparison.OrdinalIgnoreCase))
                 { Console.WriteLine("Така назва вже є в довіднику."); return; }
