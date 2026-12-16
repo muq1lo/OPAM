@@ -404,38 +404,60 @@ namespace Barbershop
             }
         }
 
-        // Виводить виручку за поточний календарний тиждень і завантаженість майстрів.
-        static void ShowSummary(int[] ids, string[] masters, DateTime[] dates,
-            int[] durations, double[] prices, int count)
+        // Виводить усі підсумкові показники, отримані одним проходом масиву.
+        static void ShowSummary(int[] ids, string[] masters, DateTime[] dates, int[] durations, double[] prices, int count)
         {
-            if (count == 0)
-            {
-                Console.WriteLine("Немає записів для розрахунку підсумків.");
-                return;
-            }
+            CalculateSummary(ids, dates, prices, count, out int totalRecords, out double weeklyRevenue,
+                out double minPrice, out int minId, out double maxPrice, out int maxId, out double averagePrice);
 
-            double weeklyRevenue = CalculateWeeklyRevenue(dates, prices, count);
+            if (totalRecords == 0)
+            { Console.WriteLine("Сховище порожнє — підсумки обчислити неможливо."); return; }
+
+            Console.WriteLine($"Кількість записів: {totalRecords}");
             Console.WriteLine($"Виручка за поточний тиждень: {weeklyRevenue:F2} грн.");
+            Console.WriteLine($"Найменша ціна: {minPrice:F2} грн (запис №{minId}).");
+            Console.WriteLine($"Найбільша ціна: {maxPrice:F2} грн (запис №{maxId}).");
+            Console.WriteLine($"Середня ціна: {averagePrice:F2} грн.");
 
-            Console.WriteLine("\nЗавантаженість майстрів:");
+            Console.WriteLine("\\nЗавантаженість майстрів:");
             for (int i = 0; i < count; i++)
             {
                 bool alreadyShown = false;
                 for (int j = 0; j < i; j++)
-                {
-                    if (masters[j].Equals(masters[i], StringComparison.OrdinalIgnoreCase))
-                    {
-                        alreadyShown = true;
-                        break;
-                    }
-                }
-
+                    if (masters[j].Equals(masters[i], StringComparison.OrdinalIgnoreCase)) { alreadyShown = true; break; }
                 if (!alreadyShown)
-                {
-                    double workload = CalculateMasterWorkload(masters, durations, count, masters[i]);
-                    Console.WriteLine($"{masters[i]}: {workload:F1} год.");
-                }
+                    Console.WriteLine($"{masters[i]}: {CalculateMasterWorkload(masters, durations, count, masters[i]):F1} год.");
             }
+        }
+
+        // За один цикл рахує кількість, тижневу виручку, мінімум, максимум і середню ціну.
+        static void CalculateSummary(int[] ids, DateTime[] dates, double[] prices, int count,
+            out int totalRecords, out double weeklyRevenue, out double minPrice, out int minId,
+            out double maxPrice, out int maxId, out double averagePrice)
+        {
+            totalRecords = count;
+            weeklyRevenue = 0;
+            minPrice = 0; minId = -1;
+            maxPrice = 0; maxId = -1;
+            averagePrice = 0;
+            if (count == 0) return;
+
+            DateTime today = DateTime.Today;
+            int daysFromMonday = ((int)today.DayOfWeek + 6) % 7;
+            DateTime weekStart = today.AddDays(-daysFromMonday);
+            DateTime weekEnd = weekStart.AddDays(7);
+            double sum = 0;
+            minPrice = prices[0]; maxPrice = prices[0];
+            minId = ids[0]; maxId = ids[0];
+
+            for (int i = 0; i < count; i++)
+            {
+                sum += prices[i];
+                if (dates[i] >= weekStart && dates[i] < weekEnd) weeklyRevenue += prices[i];
+                if (prices[i] < minPrice) { minPrice = prices[i]; minId = ids[i]; }
+                if (prices[i] > maxPrice) { maxPrice = prices[i]; maxId = ids[i]; }
+            }
+            averagePrice = sum / count;
         }
 
         // Повертає суму цін записів поточного календарного тижня (з понеділка).
