@@ -34,8 +34,6 @@ namespace Barbershop
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
-            EnsureDefaultCategories();
-            EnsureFirstAdministrator();
 
             // Паралельні масиви записів барбершопу.
             int[] ids = new int[Capacity];
@@ -49,7 +47,15 @@ namespace Barbershop
             int count = 0;
             int nextId = 1;
 
-            // Поки користувач не увійшов, жодна дія основного меню недоступна.
+            // Автоматичне завантаження при запуску: довідник -> записи -> користувачі.
+            Console.WriteLine("Робоча папка даних: " + AppContext.BaseDirectory);
+            LoadAll(ids, clients, masters, serviceCodes, dates, durations, prices,
+                completed, ref count, ref nextId);
+
+            if (catCount == 0) EnsureDefaultCategories();
+            if (userCount == 0) EnsureFirstAdministrator();
+
+            // До успішного входу користувач не може відкрити основне меню.
             while (currentUserIndex < 0)
             {
                 Console.WriteLine("\n=== АВТОРИЗАЦІЯ БАРБЕРШОПУ ===");
@@ -57,25 +63,21 @@ namespace Barbershop
                 Console.WriteLine("2 — зареєструватися");
                 Console.WriteLine("0 — вихід");
                 Console.Write("Ваш вибір: ");
-                string choice = Console.ReadLine() ?? "";
-                if (choice == "1")
-                {
+                string authChoice = Console.ReadLine() ?? "";
+                if (authChoice == "1")
                     currentUserIndex = Login();
-                }
-                else if (choice == "2")
+                else if (authChoice == "2")
                 {
-                    if (Register())
-                        currentUserIndex = userCount - 1;
+                    if (Register()) currentUserIndex = userCount - 1;
                 }
-                else if (choice == "0")
+                else if (authChoice == "0")
                 {
+                    SaveBeforeExit(ids, clients, masters, serviceCodes, dates, durations,
+                        prices, completed, count, nextId);
                     Console.WriteLine("До побачення!");
                     return;
                 }
-                else
-                {
-                    Console.WriteLine("Оберіть 1, 2 або 0.");
-                }
+                else Console.WriteLine("Оберіть 1, 2 або 0.");
             }
 
             currentRole = roles[currentUserIndex];
@@ -98,12 +100,18 @@ namespace Barbershop
                         case "4": EditRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count); Pause(); break;
                         case "5": DeleteRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count); Pause(); break;
                         case "6": ShowPivotTable(serviceCodes, dates, prices, count); Pause(); break;
-                        case "7": ShowSummary(ids, masters, dates, durations, prices, count); Pause(); break;
-                        case "8": ManageCategories(); Pause(); break;
-                        case "9": FillSampleRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); Pause(); break;
-                        case "10": ChangePassword(); Pause(); break;
-                        case "11": ShowCharacterCodes(); Pause(); break;
-                        case "0": running = false; break;
+                        case "7": SaveAll(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count, nextId); Pause(); break;
+                        case "8": LoadAll(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); currentRole = roles[currentUserIndex]; Pause(); break;
+                        case "9": ShowSummary(ids, masters, dates, durations, prices, count); Pause(); break;
+                        case "10": ManageCategories(); Pause(); break;
+                        case "11": FillSampleRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, ref count, ref nextId); Pause(); break;
+                        case "12": ChangePassword(); Pause(); break;
+                        case "13": ShowCharacterCodes(); Pause(); break;
+                        case "0":
+                            SaveBeforeExit(ids, clients, masters, serviceCodes, dates, durations,
+                                prices, completed, count, nextId);
+                            running = false;
+                            break;
                         default: Console.WriteLine("Помилка: такого пункту меню немає."); Pause(); break;
                     }
                 }
@@ -117,7 +125,12 @@ namespace Barbershop
                         case "4": ShowSummary(ids, masters, dates, durations, prices, count); Pause(); break;
                         case "5": ChangePassword(); Pause(); break;
                         case "6": ShowCharacterCodes(); Pause(); break;
-                        case "0": running = false; break;
+                        case "7": SaveAll(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count, nextId); Pause(); break;
+                        case "0":
+                            SaveBeforeExit(ids, clients, masters, serviceCodes, dates, durations,
+                                prices, completed, count, nextId);
+                            running = false;
+                            break;
                         default: Console.WriteLine("Помилка: такого пункту меню немає."); Pause(); break;
                     }
                 }
@@ -136,6 +149,7 @@ namespace Barbershop
             roles[0] = "адміністратор";
             userActive[0] = true;
             userCount = 1;
+            hasUnsavedChanges = true;
             Console.WriteLine("Створено початкового адміністратора: логін admin, пароль Admin1234.");
             Console.WriteLine("Після входу рекомендується змінити початковий пароль.");
         }
@@ -181,6 +195,7 @@ namespace Barbershop
             roles[userCount] = "користувач";
             userActive[userCount] = true;
             userCount++;
+            hasUnsavedChanges = true;
             Console.WriteLine($"Користувача {login} створено. Призначено роль «користувач».");
             return true;
         }
@@ -228,6 +243,7 @@ namespace Barbershop
                 return;
             }
             passwordHashes[currentUserIndex] = PasswordHash(first);
+            hasUnsavedChanges = true;
             Console.WriteLine("Пароль успішно змінено.");
         }
 
@@ -377,7 +393,7 @@ namespace Barbershop
             int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
             bool[] completed, ref int count, ref int nextId)
         {
-            if (!EnsureAdminAccess("завантаження даних")) return;
+            if (currentUserIndex >= 0 && !EnsureAdminAccess("завантаження даних")) return;
             if (hasUnsavedChanges)
             {
                 Console.Write("Є незбережені зміни. Завантажити файл і відкинути їх? (так/ні): ");
@@ -600,11 +616,13 @@ namespace Barbershop
                 Console.WriteLine("4 — змінити запис");
                 Console.WriteLine("5 — видалити запис");
                 Console.WriteLine("6 — зведена таблиця");
-                Console.WriteLine("7 — підсумкові показники");
-                Console.WriteLine("8 — довідник послуг");
-                Console.WriteLine("9 — заповнити прикладами");
-                Console.WriteLine("10 — змінити пароль");
-                Console.WriteLine("11 — дослід кодів символів і UTF-8");
+                Console.WriteLine("7 — зберегти всі дані у файли");
+                Console.WriteLine("8 — завантажити всі дані з файлів");
+                Console.WriteLine("9 — підсумкові показники");
+                Console.WriteLine("10 — довідник послуг");
+                Console.WriteLine("11 — заповнити прикладами");
+                Console.WriteLine("12 — змінити пароль");
+                Console.WriteLine("13 — дослід кодів символів і UTF-8");
             }
             else
             {
@@ -614,6 +632,7 @@ namespace Barbershop
                 Console.WriteLine("4 — підсумкові показники");
                 Console.WriteLine("5 — змінити пароль");
                 Console.WriteLine("6 — дослід кодів символів і UTF-8");
+                Console.WriteLine("7 — зберегти дані");
             }
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
@@ -674,6 +693,7 @@ namespace Barbershop
             Console.WriteLine($"Додано тестових записів: {added}.");
             if (added == 0)
                 Console.WriteLine("Сховище заповнене.");
+            else hasUnsavedChanges = true;
         }
 
         // Пошук за клієнтом, майстром, ціною або всіма текстовими полями.
@@ -842,6 +862,7 @@ namespace Barbershop
             else if (text == "ні" || text == "н" || text == "no" || text == "n") completed[index] = false;
             else if (!string.IsNullOrEmpty(text)) Console.WriteLine("Невідома відповідь — поле залишено без змін.");
 
+            hasUnsavedChanges = true;
             Console.WriteLine("Запис оновлено.");
         }
 
@@ -871,6 +892,7 @@ namespace Barbershop
                 completed[i] = completed[i + 1];
             }
             count--;
+            hasUnsavedChanges = true;
             Console.WriteLine($"Запис №{id} видалено. Залишилося записів: {count}.");
         }
 
@@ -908,6 +930,7 @@ namespace Barbershop
 
             count++;
             nextId++;
+            hasUnsavedChanges = true;
             Console.WriteLine($"Запис успішно додано. Його номер: {ids[count - 1]}.");
         }
 
@@ -1157,6 +1180,7 @@ namespace Barbershop
             catNames[catCount] = name;
             catActive[catCount] = true;
             catCount++;
+            hasUnsavedChanges = true;
         }
 
         // Перетворює код послуги на назву; невідомий код не спричиняє помилки.
@@ -1214,6 +1238,7 @@ namespace Barbershop
                 if (catNames[i].Equals(name, StringComparison.OrdinalIgnoreCase))
                 { Console.WriteLine("Така назва вже є в довіднику."); return; }
             AddCategoryDirect(name);
+            hasUnsavedChanges = true;
             Console.WriteLine("Послугу додано.");
         }
 
@@ -1227,6 +1252,7 @@ namespace Barbershop
             if (index < 0) { Console.WriteLine("Послугу не знайдено."); return; }
             if (!catActive[index]) { Console.WriteLine("Послуга вже вимкнена."); return; }
             catActive[index] = false;
+            hasUnsavedChanges = true;
             Console.WriteLine($"Послугу «{catNames[index]}» вимкнено. Старі записи збережено.");
         }
 
