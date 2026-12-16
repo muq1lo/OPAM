@@ -336,7 +336,9 @@ namespace Barbershop
             return Encoding.UTF8.GetString(Convert.FromBase64String(value));
         }
 
-        // Зберігає всі три сутності: спочатку довідник, потім записи й користувачів.
+        // Формат файлів: заголовок META;кількість;наступнийКод, далі поля через ;.
+        // Текстові поля кодуються Base64 у UTF-8, дата — O, дробові — InvariantCulture.
+        // Зберігає всі три сутності одним пунктом меню.
         static void SaveAll(int[] ids, string[] clients, string[] masters,
             int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
             bool[] completed, int count, int nextId)
