@@ -450,7 +450,7 @@ namespace Barbershop
                                 catCount++;
                                 if (id >= nextCatId) nextCatId = id + 1;
                             }
-                            catch (FormatException) { }
+                            catch (FormatException ex) { Console.WriteLine($"Пропущено некоректне текстове поле у файлі (рядок {i + 1}): {ex.Message}"); }
                         }
                     }
                     Console.WriteLine("Завантажено послуг: " + catCount + ".");
@@ -498,7 +498,7 @@ namespace Barbershop
                                 count++;
                                 if (id >= nextId) nextId = id + 1;
                             }
-                            catch (FormatException) { }
+                            catch (FormatException ex) { Console.WriteLine($"Пропущено некоректне текстове поле у файлі (рядок {i + 1}): {ex.Message}"); }
                         }
                     }
                     Console.WriteLine("Завантажено записів: " + count + ".");
@@ -545,7 +545,7 @@ namespace Barbershop
                                 userCount++;
                                 if (id >= nextUserId) nextUserId = id + 1;
                             }
-                            catch (FormatException) { }
+                            catch (FormatException ex) { Console.WriteLine($"Пропущено некоректне текстове поле у файлі (рядок {i + 1}): {ex.Message}"); }
                         }
                     }
                     Console.WriteLine("Завантажено користувачів: " + userCount + ".");
