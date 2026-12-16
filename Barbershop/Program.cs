@@ -297,6 +297,8 @@ namespace Barbershop
             int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
             bool[] completed, ref int count, ref int nextId)
         {
+            if (!EnsureAdminAccess("заповнення тестовими записами")) return;
+
             string[] sampleClients = { "Іван Петренко", "Олег Коваль", "Андрій Мельник", "Максим Бойко", "Дмитро Шевчук", "Павло Ткач" };
             string[] sampleMasters = { "Артем", "Богдан", "Артем", "Ілля", "Богдан", "Ілля" };
             int[] sampleServices = { 1, 2, 1, 3, 2, 1 };
@@ -416,6 +418,8 @@ namespace Barbershop
         // Змінює вибраний запис; порожній Enter залишає відповідне поле без змін.
         static void EditRecord(int[] ids, string[] clients, string[] masters, int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices, bool[] completed, int count)
         {
+            if (!EnsureAdminAccess("редагування запису")) return;
+
             if (count == 0) { Console.WriteLine("Сховище порожнє."); return; }
             int id = ReadInt("Номер запису для зміни: ", 1, int.MaxValue);
             int index = FindIndexById(ids, count, id);
@@ -494,6 +498,8 @@ namespace Barbershop
         // Видаляє запис після підтвердження та зсуває всі паралельні масиви вліво.
         static void DeleteRecord(int[] ids, string[] clients, string[] masters, int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices, bool[] completed, ref int count)
         {
+            if (!EnsureAdminAccess("видалення запису")) return;
+
             if (count == 0) { Console.WriteLine("Сховище порожнє."); return; }
             int id = ReadInt("Номер запису для видалення: ", 1, int.MaxValue);
             int index = FindIndexById(ids, count, id);
@@ -523,6 +529,8 @@ namespace Barbershop
             int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
             bool[] completed, ref int count, ref int nextId)
         {
+            if (!EnsureAdminAccess("додавання запису")) return;
+
             if (count >= Capacity)
             {
                 Console.WriteLine("Сховище заповнене. Неможливо додати новий запис.");
@@ -820,6 +828,8 @@ namespace Barbershop
         // Показує довідник і дозволяє додати або вимкнути послугу.
         static void ManageCategories()
         {
+            if (!EnsureAdminAccess("керування довідником послуг")) return;
+
             bool back = false;
             while (!back)
             {
@@ -846,6 +856,8 @@ namespace Barbershop
 
         static void AddCategory()
         {
+            if (!EnsureAdminAccess("додавання послуги")) return;
+
             if (catCount >= CatCapacity) { Console.WriteLine("Довідник заповнений."); return; }
             string name = ReadName("Назва нової послуги: ", 100);
             for (int i = 0; i < catCount; i++)
@@ -858,6 +870,8 @@ namespace Barbershop
         // Не видаляє послугу фізично, щоб старі записи зберегли її назву.
         static void DeactivateCategory()
         {
+            if (!EnsureAdminAccess("вимкнення послуги")) return;
+
             int id = ReadInt("Код послуги для вимкнення: ", 1, int.MaxValue);
             int index = CategoryIndex(id);
             if (index < 0) { Console.WriteLine("Послугу не знайдено."); return; }
