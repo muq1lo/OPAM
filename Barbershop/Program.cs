@@ -69,8 +69,7 @@ namespace Barbershop
                         Pause();
                         break;
                     case "7":
-                        FillSampleRecords(ids, clients, masters, serviceCodes, dates,
-                            durations, prices, completed, ref count, ref nextId);
+                        ShowSummary(ids, masters, dates, durations, prices, count);
                         Pause();
                         break;
                     case "8":
@@ -104,7 +103,7 @@ namespace Barbershop
             Console.WriteLine("4 — змінити запис");
             Console.WriteLine("5 — видалити запис");
             Console.WriteLine("6 — підсумкові показники");
-            Console.WriteLine("7 — заповнити прикладами (5–7 записів)");
+            Console.WriteLine("7 — підсумкові показники");
             Console.WriteLine("8 — довідник послуг");
             Console.WriteLine("9 — заповнити прикладами");
             Console.WriteLine("0 — вихід");
@@ -123,12 +122,12 @@ namespace Barbershop
             }
 
             Console.WriteLine();
-            Console.WriteLine($"{"№",4} {"Клієнт",-18} {"Майстер",-16} {"Посл.",6} {"Дата й час",-19} {"Хв.",5} {"Ціна",9} {"Виконано",10}");
+            Console.WriteLine($"{"№",4} {"Клієнт",-18} {"Майстер",-16} {"Послуга",-22} {"Дата й час",-19} {"Хв.",5} {"Ціна",9} {"Виконано",10}");
 
             for (int i = 0; i < count; i++)
             {
                 string mark = completed[i] ? "так" : "ні";
-                Console.WriteLine($"{ids[i],4} {clients[i],-18} {masters[i],-16} {serviceCodes[i],6} {dates[i],-19:dd.MM.yyyy HH:mm} {durations[i],5} {prices[i],9:F2} {mark,10}");
+                Console.WriteLine($"{ids[i],4} {clients[i],-18} {masters[i],-16} {CategoryName(serviceCodes[i]),-22} {dates[i],-19:dd.MM.yyyy HH:mm} {durations[i],5} {prices[i],9:F2} {mark,10}");
             }
 
             Console.WriteLine($"\nУсього записів: {count}.");
@@ -206,7 +205,7 @@ namespace Barbershop
         static void PrintRecord(int[] ids, string[] clients, string[] masters, int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices, bool[] completed, int index)
         {
             string status = completed[index] ? "так" : "ні";
-            Console.WriteLine($"{ids[index]} | {clients[index]} | {masters[index]} | послуга {serviceCodes[index]} | {dates[index]:dd.MM.yyyy HH:mm} | {durations[index]} хв. | {prices[index]:F2} грн | виконано: {status}");
+            Console.WriteLine($"{ids[index]} | {clients[index]} | {masters[index]} | послуга {CategoryName(serviceCodes[index])} | {dates[index]:dd.MM.yyyy HH:mm} | {durations[index]} хв. | {prices[index]:F2} грн | виконано: {status}");
         }
 
         // Повертає індекс запису за унікальним номером або -1, якщо його немає.
@@ -234,13 +233,12 @@ namespace Barbershop
             text = Console.ReadLine();
             if (!string.IsNullOrWhiteSpace(text)) masters[index] = text.Trim();
 
-            Console.Write($"Код послуги [{serviceCodes[index]}] (Enter — без змін): ");
+            Console.Write($"Послуга [{CategoryName(serviceCodes[index])}] (1 — змінити, Enter — без змін): ");
             text = Console.ReadLine();
-            if (!string.IsNullOrWhiteSpace(text))
+            if (text == "1")
             {
-                while (!int.TryParse(text, out int code) || code < 1 || code > 100)
-                { Console.Write("Введіть код 1–100: "); text = Console.ReadLine(); }
-                serviceCodes[index] = int.Parse(text!);
+                int selectedCode = SelectActiveCategory();
+                if (selectedCode >= 0) serviceCodes[index] = selectedCode;
             }
 
             Console.Write($"Дата й час [{dates[index]:dd.MM.yyyy HH:mm}] (Enter — без змін): ");
@@ -320,7 +318,8 @@ namespace Barbershop
 
             string client = ReadText("Клієнт: ");
             string master = ReadText("Майстер: ");
-            int serviceCode = ReadInt("Код послуги (1–100): ", 1, 100);
+            int serviceCode = SelectActiveCategory();
+            if (serviceCode < 0) return;
             DateTime date = ReadDate("Дата й час (дд.мм.рррр ГГ:хх): ");
             int duration = ReadInt("Тривалість у хвилинах (1–480): ", 1, 480);
             double price = ReadDouble("Ціна (0–100000 грн): ", 0, 100000);
@@ -610,7 +609,10 @@ namespace Barbershop
                 if (catActive[i])
                 { Console.WriteLine($"{catIds[i]} — {catNames[i]}"); activeCount++; }
             if (activeCount == 0)
-                throw new InvalidOperationException("Немає активних послуг у довіднику.");
+            {
+                Console.WriteLine("Немає активних послуг. Спочатку додайте або активуйте послугу.");
+                return -1;
+            }
             while (true)
             {
                 int id = ReadInt("Введіть код послуги: ", 1, int.MaxValue);
