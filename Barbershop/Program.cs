@@ -44,11 +44,6 @@ namespace Barbershop
                         Pause();
                         break;
                     case "3":
-                        FillSampleRecords(ids, clients, masters, serviceCodes, dates,
-                            durations, prices, completed, ref count, ref nextId);
-                        Pause();
-                        break;
-                    case "3":
                         SearchRecords(ids, clients, masters, serviceCodes, dates, durations, prices, completed, count);
                         Pause();
                         break;
@@ -62,6 +57,11 @@ namespace Barbershop
                         break;
                     case "6":
                         ShowSummary(ids, masters, dates, durations, prices, count);
+                        Pause();
+                        break;
+                    case "7":
+                        FillSampleRecords(ids, clients, masters, serviceCodes, dates,
+                            durations, prices, completed, ref count, ref nextId);
                         Pause();
                         break;
                     case "0":
@@ -82,11 +82,12 @@ namespace Barbershop
             Console.WriteLine("=== БАРБЕРШОП ===");
             Console.WriteLine("1 — показати всі записи");
             Console.WriteLine("2 — додати запис");
-            Console.WriteLine("3 — заповнити прикладами (5–7 записів)");
+            Console.WriteLine("3 — пошук записів");
             Console.WriteLine("3 — пошук записів");
             Console.WriteLine("4 — змінити запис");
             Console.WriteLine("5 — видалити запис");
             Console.WriteLine("6 — підсумкові показники");
+            Console.WriteLine("7 — заповнити прикладами (5–7 записів)");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
