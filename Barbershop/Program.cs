@@ -196,6 +196,97 @@ namespace Barbershop
             return -1;
         }
 
+        // Змінює вибраний запис; порожній Enter залишає відповідне поле без змін.
+        static void EditRecord(int[] ids, string[] clients, string[] masters, int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices, bool[] completed, int count)
+        {
+            if (count == 0) { Console.WriteLine("Сховище порожнє."); return; }
+            int id = ReadInt("Номер запису для зміни: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+            if (index == -1) { Console.WriteLine($"Запис №{id} не знайдено."); return; }
+            Console.WriteLine("Поточний запис:");
+            Console.WriteLine($"{ids[index]} | {clients[index]} | {masters[index]} | послуга {serviceCodes[index]} | {dates[index]:dd.MM.yyyy HH:mm} | {durations[index]} хв. | {prices[index]:F2} грн | виконано: {(completed[index] ? "так" : "ні")}");
+
+            Console.Write($"Клієнт [{clients[index]}]: ");
+            string? text = Console.ReadLine();
+            if (!string.IsNullOrWhiteSpace(text)) clients[index] = text.Trim();
+
+            Console.Write($"Майстер [{masters[index]}]: ");
+            text = Console.ReadLine();
+            if (!string.IsNullOrWhiteSpace(text)) masters[index] = text.Trim();
+
+            Console.Write($"Код послуги [{serviceCodes[index]}] (Enter — без змін): ");
+            text = Console.ReadLine();
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                while (!int.TryParse(text, out int code) || code < 1 || code > 100)
+                { Console.Write("Введіть код 1–100: "); text = Console.ReadLine(); }
+                serviceCodes[index] = int.Parse(text!);
+            }
+
+            Console.Write($"Дата й час [{dates[index]:dd.MM.yyyy HH:mm}] (Enter — без змін): ");
+            text = Console.ReadLine();
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                while (!DateTime.TryParseExact(text, "dd.MM.yyyy HH:mm", CultureInfo.GetCultureInfo("uk-UA"), DateTimeStyles.None, out DateTime newDate))
+                { Console.Write("Невірний формат. Введіть дд.мм.рррр ГГ:хх: "); text = Console.ReadLine(); }
+                dates[index] = DateTime.ParseExact(text!, "dd.MM.yyyy HH:mm", CultureInfo.GetCultureInfo("uk-UA"));
+            }
+
+            Console.Write($"Тривалість [{durations[index]}] хв. (Enter — без змін): ");
+            text = Console.ReadLine();
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                while (!int.TryParse(text, out int duration) || duration < 1 || duration > 480)
+                { Console.Write("Введіть число 1–480: "); text = Console.ReadLine(); }
+                durations[index] = int.Parse(text!);
+            }
+
+            Console.Write($"Ціна [{prices[index]:F2}] грн (Enter — без змін): ");
+            text = Console.ReadLine();
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                while ((!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double price) && !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out price)) || price < 0 || price > 100000)
+                { Console.Write("Введіть ціну 0–100000: "); text = Console.ReadLine(); }
+                if (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double parsedPrice)) prices[index] = parsedPrice;
+                else prices[index] = double.Parse(text!, CultureInfo.InvariantCulture);
+            }
+
+            Console.Write($"Виконано [{(completed[index] ? "так" : "ні")}] (так/ні, Enter — без змін): ");
+            text = Console.ReadLine()?.Trim().ToLower();
+            if (text == "так" || text == "т" || text == "yes" || text == "y") completed[index] = true;
+            else if (text == "ні" || text == "н" || text == "no" || text == "n") completed[index] = false;
+            else if (!string.IsNullOrEmpty(text)) Console.WriteLine("Невідома відповідь — поле залишено без змін.");
+
+            Console.WriteLine("Запис оновлено.");
+        }
+
+        // Видаляє запис після підтвердження та зсуває всі паралельні масиви вліво.
+        static void DeleteRecord(int[] ids, string[] clients, string[] masters, int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices, bool[] completed, ref int count)
+        {
+            if (count == 0) { Console.WriteLine("Сховище порожнє."); return; }
+            int id = ReadInt("Номер запису для видалення: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+            if (index == -1) { Console.WriteLine($"Запис №{id} не знайдено."); return; }
+            Console.Write($"Справді видалити запис №{id} ({clients[index]})? (так/ні): ");
+            string? answer = Console.ReadLine()?.Trim().ToLower();
+            if (answer != "так" && answer != "т" && answer != "yes" && answer != "y")
+            { Console.WriteLine("Видалення скасовано."); return; }
+
+            for (int i = index; i < count - 1; i++)
+            {
+                ids[i] = ids[i + 1];
+                clients[i] = clients[i + 1];
+                masters[i] = masters[i + 1];
+                serviceCodes[i] = serviceCodes[i + 1];
+                dates[i] = dates[i + 1];
+                durations[i] = durations[i + 1];
+                prices[i] = prices[i + 1];
+                completed[i] = completed[i + 1];
+            }
+            count--;
+            Console.WriteLine($"Запис №{id} видалено. Залишилося записів: {count}.");
+        }
+
         // Збирає всі поля, перевіряє їх і записує повний запис у паралельні масиви.
         static void AddRecord(int[] ids, string[] clients, string[] masters,
             int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices,
