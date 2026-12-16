@@ -642,18 +642,18 @@ namespace Barbershop
         }
 
 
-        // Екранує текстове поле CSV: лапки подвоюються до огортання поля.
+        // Екранує текстове поле CSV: спершу подвоює лапки, потім огортає поле.
         static string EscapeCsv(string? value)
         {
             if (value == null) return "";
+            string quote = ((char)34).ToString();
             bool needQuotes = value.Contains(CsvSeparator) ||
-                value.Contains("\\"") || value.Contains("\\n") || value.Contains("\\r");
+                value.Contains(quote) || value.Contains("\n") || value.Contains("\r");
             if (!needQuotes) return value;
-            return "\\"" + value.Replace("\\"", "\\"\\"") + "\\"";
+            return quote + value.Replace(quote, quote + quote) + quote;
         }
 
-        // Розбирає один фізичний рядок CSV з урахуванням лапок і подвоєних лапок.
-        // Повертає false, якщо лапки розташовані неправильно або полів не вісім.
+        // Розбирає один рядок CSV; лапки всередині поля мають бути подвоєні.
         static bool ParseCsvLine(string line, out string[] fields)
         {
             fields = new string[8];
@@ -663,17 +663,17 @@ namespace Barbershop
             {
                 if (fieldIndex >= fields.Length) return false;
                 StringBuilder value = new StringBuilder();
-                if (line[i] == '\\"')
+                if (line[i] == (char)34)
                 {
                     i++;
                     bool closed = false;
                     while (i < line.Length)
                     {
-                        if (line[i] == '\\"')
+                        if (line[i] == (char)34)
                         {
-                            if (i + 1 < line.Length && line[i + 1] == '\\"')
+                            if (i + 1 < line.Length && line[i + 1] == (char)34)
                             {
-                                value.Append('\\"');
+                                value.Append((char)34);
                                 i += 2;
                             }
                             else
@@ -693,7 +693,7 @@ namespace Barbershop
                 {
                     while (i < line.Length && !line.Substring(i).StartsWith(CsvSeparator, StringComparison.Ordinal))
                     {
-                        if (line[i] == '\\"') return false;
+                        if (line[i] == (char)34) return false;
                         value.Append(line[i++]);
                     }
                 }
