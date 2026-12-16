@@ -165,14 +165,15 @@ namespace Barbershop
                 Console.WriteLine("Сховище заповнене.");
         }
 
-        // Пошук за частиною імені клієнта або майстра та за діапазоном ціни.
+        // Пошук за клієнтом, майстром, ціною або всіма текстовими полями.
         static void SearchRecords(int[] ids, string[] clients, string[] masters, int[] serviceCodes, DateTime[] dates, int[] durations, double[] prices, bool[] completed, int count)
         {
             if (count == 0) { Console.WriteLine("Сховище порожнє."); return; }
             Console.WriteLine("1 — пошук за клієнтом");
             Console.WriteLine("2 — пошук за майстром");
             Console.WriteLine("3 — пошук за діапазоном ціни");
-            int option = ReadInt("Ваш вибір: ", 1, 3);
+            Console.WriteLine("4 — пошук за всіма текстовими полями");
+            int option = ReadInt("Ваш вибір: ", 1, 4);
             if (option == 3)
             {
                 double from = ReadDouble("Мінімальна ціна: ", 0, 100000);
@@ -190,15 +191,53 @@ namespace Barbershop
                 Console.WriteLine($"Знайдено записів: {found}.");
                 return;
             }
-            string query = ReadText(option == 1 ? "Введіть ім'я або частину імені клієнта: " : "Введіть ім'я або частину імені майстра: ");
+
+            Console.WriteLine("1 — збіг будь-де в рядку (IndexOf)");
+            Console.WriteLine("2 — збіг тільки з початку значення (StartsWith)");
+            int mode = ReadInt("Режим пошуку: ", 1, 2);
+            string prompt = option == 1 ? "Ім’я або частина імені клієнта: "
+                : option == 2 ? "Ім’я або частина імені майстра: "
+                : "Запит для пошуку в усіх текстових полях: ";
+            Console.Write(prompt);
+            string query = Normalize(Console.ReadLine());
+            if (query.Length == 0)
+            {
+                Console.WriteLine("Порожній запит. Нічого шукати.");
+                return;
+            }
+
             int matches = 0;
             for (int i = 0; i < count; i++)
             {
-                string field = option == 1 ? clients[i] : masters[i];
-                if (field.Contains(query))
-                { PrintRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, i); matches++; }
+                bool clientMatch = option == 1 || option == 4
+                    ? TextMatches(clients[i], query, mode == 2) : false;
+                bool masterMatch = option == 2 || option == 4
+                    ? TextMatches(masters[i], query, mode == 2) : false;
+                string serviceName = CategoryName(serviceCodes[i]);
+                bool serviceMatch = option == 4
+                    ? TextMatches(serviceName, query, mode == 2) : false;
+
+                if (clientMatch || masterMatch || serviceMatch)
+                {
+                    PrintRecord(ids, clients, masters, serviceCodes, dates, durations, prices, completed, i);
+                    if (clientMatch) Console.WriteLine("   Збіг у полі: клієнт.");
+                    if (masterMatch) Console.WriteLine("   Збіг у полі: майстер.");
+                    if (serviceMatch) Console.WriteLine("   Збіг у полі: назва послуги.");
+                    matches++;
+                }
             }
-            Console.WriteLine(matches == 0 ? "За вашим запитом нічого не знайдено." : $"Знайдено записів: {matches}.");
+            Console.WriteLine(matches == 0
+                ? $"За запитом «{query}» нічого не знайдено."
+                : $"Знайдено записів: {matches}.");
+        }
+
+        // Порівнює нормалізований текст без урахування регістру.
+        static bool TextMatches(string value, string query, bool fromStart)
+        {
+            string normalizedValue = Normalize(value);
+            if (fromStart)
+                return normalizedValue.StartsWith(query, StringComparison.OrdinalIgnoreCase);
+            return normalizedValue.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         // Виводить один запис за його індексом у паралельних масивах.
