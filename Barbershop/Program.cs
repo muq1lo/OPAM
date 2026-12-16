@@ -19,7 +19,7 @@ namespace Barbershop
                 switch (choice)
                 {
                     case "1": ShowAbout(); Pause(); break;
-                    case "2": ShowPriceTable(); Pause(); break;
+                    case "2": ShowPriceTable(0.5, 4.0, 0.5); Pause(); break;
                     case "3": ShowWorkloadTable(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення!"); break;
                     default: ShowInvalidChoice(); Pause(); break;
@@ -69,16 +69,22 @@ namespace Barbershop
             Console.WriteLine("Підсумкові показники: завантаженість майстрів і виручка за тиждень.");
         }
 
-        // Показує вартість послуги для різної тривалості.
-        static void ShowPriceTable()
+        // Обчислює вартість послуги за тривалістю та погодинною ставкою.
+        static double CalculateCost(double hours, double rate)
+        {
+            return hours * rate;
+        }
+
+        // Табулює вартість послуги на заданому проміжку з указаним кроком.
+        static void ShowPriceTable(double start, double end, double step)
         {
             const double pricePerHour = 350.0;
             Console.WriteLine("Орієнтовна вартість послуги (350 грн за годину)");
             Console.WriteLine($"{"Тривалість, год.",-20}{"Вартість, грн",16}");
 
-            for (double hours = 0.5; hours <= 4.0 + 1e-9; hours += 0.5)
+            for (double hours = start; hours <= end + 1e-9; hours += step)
             {
-                double price = hours * pricePerHour;
+                double price = CalculateCost(hours, pricePerHour);
                 Console.WriteLine($"{hours,-20:F2}{price,16:F2}");
             }
         }
